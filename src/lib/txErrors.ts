@@ -6,10 +6,14 @@
  */
 
 import {
+  NotareumConformanceGateABI,
   NotareumNOTATokenABI,
+  NotareumNotaRegistryABI,
   NotareumSlashingManagerABI,
   NotareumValidatorStakingABI,
   NotareumVeNOTAABI,
+  NotareumVerificationEngineABI,
+  describeGateRule,
 } from '@notareum/sdk';
 import {
   BaseError,
@@ -35,6 +39,9 @@ export const PROTOCOL_ERRORS: AbiError[] = (() => {
     NotareumValidatorStakingABI,
     NotareumVeNOTAABI,
     NotareumSlashingManagerABI,
+    NotareumNotaRegistryABI,
+    NotareumConformanceGateABI,
+    NotareumVerificationEngineABI,
   ] as Abi[]) {
     for (const e of errorsOf(abi)) {
       const key = `${e.name}(${e.inputs.map((i) => i.type).join(',')})`;
@@ -89,11 +96,32 @@ const MESSAGES: Record<string, Describe> = {
   InvalidEvidence: () => 'Evidence is required.',
   DisputeNotFound: () => 'No dispute with that ID.',
   DisputeAlreadyResolved: () => 'That dispute is already resolved.',
+  // Registry and Conformance Gate
+  ConformanceFailed: (a) => `The Conformance Gate refused this content (rule G${Number(a[0])}): ${describeGateRule(Number(a[0]))}.`,
+  ConformanceGateNotSet: () => 'The registry has no Conformance Gate installed yet, so nothing can be minted.',
+  UnknownResourceType: (a) => `"${String(a[0])}" is not a resource type the registry knows.`,
+  NotaNotFound: () => 'The registry has no file with that notaId.',
+  NotIssuer: () => 'Only the account that issued a file can do that.',
+  InvalidStatusTransition: () => "The file's current status does not allow that.",
+  CanonicalSlotTaken: () => 'Another issuer already holds the verified file for this resource.',
+  // Verification engine
+  NotVerifiable: () =>
+    "This file cannot be submitted for verification. It must be registered, not expired, its issuer's current file for the resource, and no other issuer may hold the verified file for that resource.",
+  AlreadyPendingVerification: () => 'A verification request is already open for this file.',
+  AlreadyVoted: () => 'This validator has already attested on this request.',
+  RequestNotFound: () => 'There is no open verification request for this file.',
+  RequestAlreadyResolved: () => 'That verification request is already resolved.',
   // Shared
   ZeroAddress: () => 'An address is required.',
   EnforcedPause: () => 'This contract is paused.',
   AccessManagedUnauthorized: () => 'This wallet is not authorised to do that.',
 };
+
+/** The sentence for a decoded custom error, whichever library decoded it. */
+export function describeRevert(name: string, args: readonly unknown[]): string {
+  const describe = MESSAGES[name];
+  return describe ? describe(args) : `The contract rejected the call (${name}).`;
+}
 
 function decodeRaw(data: Hex | undefined): { name: string; args: readonly unknown[] } | null {
   if (!data || data === '0x') return null;
@@ -118,10 +146,7 @@ export function describeError(err: unknown): string {
         reverted.data?.errorName !== undefined
           ? { name: reverted.data.errorName, args: (reverted.data.args ?? []) as readonly unknown[] }
           : decodeRaw(reverted.raw);
-      if (known) {
-        const describe = MESSAGES[known.name];
-        return describe ? describe(known.args) : `The contract rejected the call (${known.name}).`;
-      }
+      if (known) return describeRevert(known.name, known.args);
       if (reverted.reason) return `The contract rejected the call: ${reverted.reason}`;
       if (!reverted.raw || reverted.raw === '0x') {
         return 'The call reverted without a reason. The contract at this address may not support it.';
