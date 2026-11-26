@@ -1,13 +1,16 @@
 'use client';
 
-import { useAccount, useBalance } from 'wagmi';
-import { useEffect, useState } from 'react';
-
 import Link from 'next/link';
+import { useBalance } from 'wagmi';
+import { useWallet } from '@/hooks/useWallet';
 import TierBadge from '@/components/TierBadge';
-import { ValidatorTier } from '@notareum/sdk';
-import { formatTokenAmount } from '@/lib/format';
-import { useNotareum } from '@/hooks/useNotareum';
+import { useChainNow } from '@/hooks/useChainNow';
+import { useLocks } from '@/hooks/useLocks';
+import { useNotaToken } from '@/hooks/useNotaToken';
+import { useStaking } from '@/hooks/useStaking';
+import { CHAIN, CHAIN_LABEL } from '@/lib/contracts';
+import { formatTokenAmount, truncateMiddle } from '@/lib/format';
+import { dailyRemaining } from '@/lib/staking';
 
 function formatEthBal(value: bigint): string {
   try {
@@ -15,77 +18,29 @@ function formatEthBal(value: bigint): string {
     if (num === 0) return '0';
     if (num < 0.0001) return '<0.0001';
     return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-  } catch { return '0'; }
-}
-
-function truncateAddr(addr?: string) {
-  if (!addr) return '';
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
-
-function formatNota(n: bigint | undefined | null) {
-  return formatTokenAmount(n);
-}
-
-interface DashboardStats {
-  resources: number;
-  staked: bigint;
-  tier: ValidatorTier;
-  votingPower: bigint;
-  dailyRemaining: bigint;
+  } catch {
+    return '0';
+  }
 }
 
 export default function DashboardPage() {
-  const { address, isConnected } = useAccount();
-  const ntm = useNotareum();
-  const balance = useBalance({ address });
+  const { address } = useWallet();
+  const balance = useBalance({ address, chainId: CHAIN.id });
+  const token = useNotaToken();
+  const staking = useStaking();
+  const ve = useLocks();
+  const { now } = useChainNow();
 
-  const [stats, setStats] = useState<DashboardStats>({
-    resources: 0,
-    staked: 0n,
-    tier: ValidatorTier.NONE,
-    votingPower: 0n,
-    dailyRemaining: 0n,
-  });
-  const [loading, setLoading] = useState(false);
+  const position = staking.position;
+  const loading = token.isLoading || staking.isLoading || ve.isLoading;
+  const anyMissing = !token.deployed || !staking.deployed || !ve.deployed;
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!isConnected || !address || !ntm) return;
-
-    setLoading(true);
-    (async () => {
-      const next: DashboardStats = {
-        resources: 0,
-        staked: 0n,
-        tier: ValidatorTier.NONE,
-        votingPower: 0n,
-        dailyRemaining: 0n,
-      };
-      try {
-        const info = await ntm.staking.getValidatorInfo(address);
-        next.staked = info.stakedAmount;
-        next.tier = info.tier;
-        next.dailyRemaining = info.dailyVerifications;
-      } catch {
-        /* contracts not deployed yet */
-      }
-      try {
-        const vp = await ntm.governance.getVotingPower(address);
-        next.votingPower = vp;
-      } catch {
-        /* noop */
-      }
-      if (!cancelled) {
-        setStats(next);
-        setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [address, isConnected, ntm]);
+  // A dash means "not available on this network", never a made-up zero.
+  const notaBalance = token.deployed && token.balance !== undefined ? formatTokenAmount(token.balance) : '—';
+  const staked = staking.deployed && position ? formatTokenAmount(position.stakedAmount) : '—';
+  const votingPower = ve.deployed && ve.data ? formatTokenAmount(ve.data.myPower) : '—';
+  const left = position ? dailyRemaining(position.tier, position.dailyVerifications, position.lastResetDay, now) : 0n;
+  const dailyLeft = staking.deployed && position ? (left === null ? '∞' : left.toLocaleString('en-US')) : '—';
 
   return (
     <div className="space-y-8">
@@ -112,10 +67,10 @@ export default function DashboardPage() {
             </div>
             <div className="min-w-0">
               <div className="text-base font-semibold font-mono truncate" style={{ color: 'var(--text)' }}>
-                {truncateAddr(address)}
+                {truncateMiddle(address)}
               </div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Connected on Sepolia
+                Connected on {CHAIN_LABEL}
               </div>
             </div>
           </div>
@@ -123,13 +78,13 @@ export default function DashboardPage() {
             <div className="rounded-xl p-3" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
               <div className="stat-label mb-1">ETH</div>
               <div className="text-lg font-bold" style={{ color: 'var(--text)' }}>
-                {balance.data ? formatEthBal(balance.data.value) : '\u2014'}
+                {balance.data ? formatEthBal(balance.data.value) : '—'}
               </div>
             </div>
             <div className="rounded-xl p-3" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
               <div className="stat-label mb-1">Tier</div>
               <div className="mt-1">
-                <TierBadge tier={stats.tier} size="sm" />
+                <TierBadge tier={position?.tier ?? 0} size="sm" />
               </div>
             </div>
           </div>
@@ -138,7 +93,7 @@ export default function DashboardPage() {
         {/* Main stats */}
         <div className="glass-panel p-6 relative overflow-hidden">
           <div className="flex items-center justify-between mb-5">
-            <div className="stat-label">Protocol activity</div>
+            <div className="stat-label">Your position</div>
             {loading && (
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 loading…
@@ -146,27 +101,30 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             <div className="min-w-0">
-              <div className="stat-label mb-1.5">Resources</div>
-              <div className="stat-value">{stats.resources}</div>
+              <div className="stat-label mb-1.5">NOTA</div>
+              <div className="stat-value">{notaBalance}</div>
             </div>
             <div className="min-w-0">
               <div className="stat-label mb-1.5">Staked NOTA</div>
-              <div className="stat-value">{formatNota(stats.staked)}</div>
+              <div className="stat-value">{staked}</div>
             </div>
             <div className="min-w-0">
               <div className="stat-label mb-1.5">veNOTA</div>
-              <div className="stat-value">{formatNota(stats.votingPower)}</div>
+              <div className="stat-value">{votingPower}</div>
             </div>
             <div className="min-w-0">
               <div className="stat-label mb-1.5">Daily left</div>
-              <div className="stat-value">
-                {stats.tier === ValidatorTier.PLATINUM ? '∞' : stats.dailyRemaining.toString()}
-              </div>
+              <div className="stat-value">{dailyLeft}</div>
             </div>
           </div>
+
+          {anyMissing && (
+            <p className="text-xs mb-5" style={{ color: 'var(--text-muted)' }}>
+              A dash means the contract behind that number is not deployed on {CHAIN_LABEL} yet.
+            </p>
+          )}
 
           {/* Quick actions */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -238,7 +196,7 @@ export default function DashboardPage() {
           <FeatureCard
             href="/governance"
             title="Governance"
-            description="Lock NOTA for veNOTA and vote on protocol upgrades."
+            description="Lock NOTA for veNOTA voting power."
             icon="govern"
           />
           <FeatureCard
