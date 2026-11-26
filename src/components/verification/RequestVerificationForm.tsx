@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { NotareumVerificationEngineABI } from '@notareum/sdk';
 import { formatEther } from 'viem';
-import { useWallet } from '@/hooks/useWallet';
-import Notice, { type NoticeMessage } from '@/components/Notice';
+import Notice from '@/components/Notice';
+import ResourceCard from '@/components/ResourceCard';
 import TxNotice from '@/components/TxNotice';
-import { useNotareumFactory } from '@/hooks/useNotareum';
 import { ensureAllowance, useNotaToken } from '@/hooks/useNotaToken';
 import { useTx } from '@/hooks/useTx';
+import { useVerificationTarget } from '@/hooks/useVerificationTarget';
+import { useWallet } from '@/hooks/useWallet';
 import { CONTRACTS } from '@/lib/contracts';
 import { formatTokenExact } from '@/lib/format';
-import { isBytes32 } from '@/lib/resources';
-import { describeSdkError } from '@/lib/sdkErrors';
+import { LEVEL_LABEL } from '@/lib/resources';
 
 // Fees, quorums and thresholds are constants of NotareumVerificationEngine.
 const LEVELS = [
@@ -20,47 +21,46 @@ const LEVELS = [
   { value: 2, label: 'Institutional', fee: 2000n * 10n ** 18n, description: 'Enterprise grade: 15 attestations, 75% approval.' },
 ];
 
-/** Requests verification of a registered resource. The fee is paid in NOTA. */
+/**
+ * Requests social verification of a minted .nota file, identified by its
+ * notaId. Any account may request and pay; it need not be the issuer.
+ */
 export default function RequestVerificationForm() {
   const { address } = useWallet();
-  const getNtm = useNotareumFactory();
   const token = useNotaToken(CONTRACTS.verificationEngine);
-  const approval = useTx();
+  const tx = useTx();
+  const { query, setQuery, complete, target, busy: loading, error, refresh } = useVerificationTarget();
 
-  const [resourceId, setResourceId] = useState('');
   const [level, setLevel] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<NoticeMessage | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const fee = LEVELS[level].fee;
   const shortOfFee = token.balance !== undefined && token.balance < fee;
+  const record = target?.found.record;
 
   async function handleRequest(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(null);
-    approval.reset();
-    if (!isBytes32(resourceId)) {
-      setMessage({ kind: 'err', text: 'Resource ID must be a 32-byte hex string.' });
-      return;
-    }
-    setBusy(true);
+    if (!record || !target?.verifiable) return;
+    tx.reset();
+    setSubmitting(true);
     try {
       // The engine pulls the fee with transferFrom, so it needs an allowance first.
-      const approved = await ensureAllowance(approval, CONTRACTS.verificationEngine, fee, token.allowance);
+      const approved = await ensureAllowance(tx, CONTRACTS.verificationEngine, fee, token.allowance);
       if (!approved) return;
-      const ntm = await getNtm();
-      const hash = await ntm.verification.requestVerification(resourceId.trim(), level);
-      setMessage({ kind: 'ok', text: `Request submitted: ${hash.slice(0, 10)}…${hash.slice(-6)}` });
-      setResourceId('');
-    } catch (err) {
-      setMessage({ kind: 'err', text: describeSdkError(err, 'Request failed.') });
+      await tx.send('Request verification', {
+        address: CONTRACTS.verificationEngine,
+        abi: NotareumVerificationEngineABI,
+        functionName: 'requestVerification',
+        args: [record.notaId, level],
+      });
     } finally {
       token.refetch();
-      setBusy(false);
+      refresh();
+      setSubmitting(false);
     }
   }
 
-  const disabled = busy || !address || shortOfFee;
+  const disabled = submitting || tx.busy || loading || !address || shortOfFee || !target?.verifiable;
 
   return (
     <div className="space-y-6">
@@ -108,17 +108,52 @@ export default function RequestVerificationForm() {
         </div>
 
         <div>
-          <label className="label-field" htmlFor="vri">
-            Resource ID
+          <label className="label-field" htmlFor="verify-nota">
+            File (notaId or alias)
           </label>
           <input
-            id="vri"
+            id="verify-nota"
             className="input input-mono"
-            placeholder="0x...32 bytes"
-            value={resourceId}
-            onChange={(e) => setResourceId(e.target.value)}
+            placeholder="0x… (32 bytes) or alice.nota"
+            value={query}
+            onChange={(e) => {
+              tx.reset();
+              setQuery(e.target.value.trim());
+            }}
+            autoComplete="off"
+            spellCheck={false}
           />
+          {query && !complete && (
+            <p className="text-xs mt-1.5" style={{ color: 'var(--text-muted)' }}>
+              Enter the file&apos;s full notaId, or its alias ending in .nota.
+            </p>
+          )}
         </div>
+
+        {loading && !target && (
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Looking the file up on the registry…
+          </p>
+        )}
+        <Notice message={error ? { kind: 'err', text: error } : null} />
+
+        {target && record && (
+          <>
+            <ResourceCard record={record} resource={target.found.resource} alias={target.found.alias} canonical={target.found.canonical} now={target.found.now} />
+            {target.request && (
+              <Notice
+                message={{
+                  kind: 'info',
+                  text: `Request #${target.request.requestId} is open at the ${LEVEL_LABEL[target.request.level] ?? 'Basic'} level: ${target.request.approvals} approvals and ${target.request.rejections} rejections so far. It resolves at ${target.request.quorum} attestations.`,
+                }}
+              />
+            )}
+            {!target.verifiable && !target.request && target.reason && <Notice message={{ kind: 'info', text: target.reason }} />}
+            <button type="button" className="text-xs underline" style={{ color: 'var(--text-muted)' }} disabled={loading} onClick={refresh}>
+              {loading ? 'Refreshing…' : 'Refresh from the registry'}
+            </button>
+          </>
+        )}
 
         {shortOfFee && (
           <p className="text-xs" style={{ color: '#dc2626' }}>
@@ -126,8 +161,7 @@ export default function RequestVerificationForm() {
           </p>
         )}
 
-        <TxNotice tx={approval} />
-        <Notice message={message} />
+        <TxNotice tx={tx} />
 
         <button
           type="submit"
@@ -135,7 +169,7 @@ export default function RequestVerificationForm() {
           className="btn-primary text-sm"
           style={{ opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}
         >
-          {busy ? 'Submitting…' : 'Submit request'}
+          {submitting || tx.busy ? 'Submitting…' : 'Submit request'}
         </button>
       </form>
     </div>

@@ -15,7 +15,7 @@ import { MIN_STAKE, dailyRemaining } from '@/lib/staking';
 export default function AttestPage() {
   const staking = useStaking();
   const { now } = useChainNow();
-  const deployed = isDeployed(CONTRACTS.verificationEngine, CONTRACTS.validatorStaking);
+  const deployed = isDeployed(CONTRACTS.verificationEngine, CONTRACTS.notaRegistry, CONTRACTS.validatorStaking);
 
   const position = staking.position ?? EMPTY_POSITION;
   const isValidator = position.stakedAmount >= MIN_STAKE;
@@ -25,12 +25,12 @@ export default function AttestPage() {
     <div>
       <PageHeader
         title="Attest"
-        description="Validators review pending verification requests and vote to approve or reject them. Honest attestations earn a share of the request fee; wrong ones can be disputed and slashed."
+        description="Validators review files with an open verification request and vote to approve or reject them. Honest attestations earn a share of the request fee; wrong ones can be disputed and slashed."
       />
 
       {deployed ? (
         <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6">
-          <AttestPanel />
+          <AttestPanel onAttested={staking.refetch} />
 
           <div className="glass-panel p-6 space-y-4">
             <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>
