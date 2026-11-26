@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { useAccount, useDisconnect } from 'wagmi';
+import { useDisconnect } from 'wagmi';
+import { useWallet } from '@/hooks/useWallet';
 import ConnectButton from './ConnectButton';
 
 interface SubItem {
@@ -139,7 +140,8 @@ export default function Sidebar() {
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const { address, isConnected } = useAccount();
+  // Hydration-safe: the static HTML has no wallet, so neither does the first client render.
+  const { address, isConnected } = useWallet();
   const { disconnect } = useDisconnect();
 
   useEffect(() => setMounted(true), []);
