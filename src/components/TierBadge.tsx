@@ -2,12 +2,15 @@
 
 import { ValidatorTier } from '@notareum/sdk';
 
+// Labels follow the contract's Tier enum (NONE, BASIC, PROFESSIONAL, ENTERPRISE,
+// INSTITUTIONAL). The SDK enum has the same values under BRONZE..PLATINUM.
+
 const TIER_MAP: Record<number, { label: string; color: string; bg: string; border: string }> = {
   [ValidatorTier.NONE]: { label: 'None', color: '#6b7280', bg: 'rgba(107, 114, 128, 0.1)', border: 'rgba(107, 114, 128, 0.3)' },
-  [ValidatorTier.BRONZE]: { label: 'Bronze', color: '#b45309', bg: 'rgba(180, 83, 9, 0.12)', border: 'rgba(180, 83, 9, 0.35)' },
-  [ValidatorTier.SILVER]: { label: 'Silver', color: '#64748b', bg: 'rgba(100, 116, 139, 0.15)', border: 'rgba(100, 116, 139, 0.4)' },
-  [ValidatorTier.GOLD]: { label: 'Gold', color: '#b07b0a', bg: 'rgba(234, 179, 8, 0.15)', border: 'rgba(234, 179, 8, 0.4)' },
-  [ValidatorTier.PLATINUM]: { label: 'Platinum', color: '#3a6fe5', bg: 'rgba(58, 111, 229, 0.15)', border: 'rgba(58, 111, 229, 0.4)' },
+  [ValidatorTier.BRONZE]: { label: 'Basic', color: '#b45309', bg: 'rgba(180, 83, 9, 0.12)', border: 'rgba(180, 83, 9, 0.35)' },
+  [ValidatorTier.SILVER]: { label: 'Professional', color: '#64748b', bg: 'rgba(100, 116, 139, 0.15)', border: 'rgba(100, 116, 139, 0.4)' },
+  [ValidatorTier.GOLD]: { label: 'Enterprise', color: '#b07b0a', bg: 'rgba(234, 179, 8, 0.15)', border: 'rgba(234, 179, 8, 0.4)' },
+  [ValidatorTier.PLATINUM]: { label: 'Institutional', color: '#3a6fe5', bg: 'rgba(58, 111, 229, 0.15)', border: 'rgba(58, 111, 229, 0.4)' },
 };
 
 export default function TierBadge({ tier, size = 'md' }: { tier: number; size?: 'sm' | 'md' | 'lg' }) {
