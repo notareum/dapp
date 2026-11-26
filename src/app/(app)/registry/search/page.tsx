@@ -10,10 +10,10 @@ export default function RegistrySearchPage() {
     <div>
       <PageHeader
         title="Search Registry"
-        description="Resolve a registered resource by its 32-byte ID or by its alias, and see who owns it and whether it is verified."
+        description="Find a minted .nota file by its notaId, its alias, or the ID of the resource it describes. See who issued it, its status, and whether it is the verified file for its resource."
       />
       {isDeployed(CONTRACTS.notaRegistry) ? (
-        <div className="max-w-2xl">
+        <div className="max-w-3xl">
           <ResolveForm />
         </div>
       ) : (
