@@ -1,96 +1,134 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { NotaFileClient } from '@notareum/sdk';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import type { LegacyImport, NotaFile, NotaStanding } from '@notareum/sdk';
+import LegacyDraftView from '@/components/nota/LegacyDraftView';
+import NotaFileView from '@/components/nota/NotaFileView';
+import { notareum } from '@/hooks/useNotareum';
+import { CHAIN_LABEL } from '@/lib/contracts';
+import { stashDraft } from '@/lib/notaFile';
+import { describeSdkError } from '@/lib/sdkErrors';
 
-interface Imported {
-  fileName: string;
-  valid: boolean;
-  parsed: unknown;
-}
+type Opened =
+  | { kind: 'nota'; fileName: string; bytes: Uint8Array; file: NotaFile; standing: NotaStanding }
+  | { kind: 'legacy'; fileName: string; imported: LegacyImport }
+  | { kind: 'invalid'; fileName: string; reason: string };
 
 /**
- * Reads a .nota file from disk, parses it and reports whether it is well-formed.
+ * Opens a .nota file and shows the state a reader is allowed to show for it.
  *
- * The SDK's `isValid` is a structural check only: it does not recover the
- * signer from the signature or consult the registry, and the copy says so.
+ * A v1.1 container is read strictly, its identifiers and signature are
+ * recomputed, its registry is checked against the one this app trusts, and
+ * the registry is asked for the record. A v1.0 JSON document is not a .nota
+ * file any more: it is imported as a draft that can be minted.
  */
 export default function ImportNotaPanel() {
-  const nota = useMemo(() => new NotaFileClient(), []);
-  const [imported, setImported] = useState<Imported | null>(null);
+  const router = useRouter();
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function open(fileName: string, bytes: Uint8Array) {
+    setBusy(true);
+    try {
+      const { nota } = notareum();
+      if (nota.isLegacy(bytes)) {
+        setOpened({ kind: 'legacy', fileName, imported: nota.importLegacy(bytes) });
+      } else {
+        const { file, standing } = await nota.verify(bytes);
+        setOpened({ kind: 'nota', fileName, bytes, file, standing });
+      }
+    } catch (err) {
+      setOpened({ kind: 'invalid', fileName, reason: describeSdkError(err, 'The file could not be read.') });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const raw = await file.text();
-    try {
-      const parsed = nota.parse(raw);
-      setImported({ fileName: file.name, parsed, valid: nota.isValid(parsed) });
-    } catch (err) {
-      setImported({ fileName: file.name, parsed: { error: (err as Error).message }, valid: false });
-    }
     // Allow choosing the same file again.
     e.target.value = '';
+    if (!file) return;
+    setOpened(null);
+    await open(file.name, new Uint8Array(await file.arrayBuffer()));
+  }
+
+  function continueToMint(imported: LegacyImport, fileName: string) {
+    const { content, metadata } = imported.draft;
+    stashDraft({
+      type: content.type,
+      chainName: content.chain.name,
+      chainId: content.chain.chainId,
+      network: content.chain.network,
+      identifier: content.resource.identifier,
+      name: content.resource.name,
+      alias: content.resource.alias,
+      description: content.resource.description,
+      issuerName: content.issuer.name,
+      issuerEntityType: content.issuer.entityType,
+      metadata: metadata ? new TextDecoder().decode(metadata) : '',
+      source: `Filled in from the v1.0 document ${fileName}.`,
+    });
+    router.push('/nota');
   }
 
   return (
-    <div className="glass-panel p-6 space-y-4">
+    <div className="glass-panel p-6 space-y-5">
       <div>
         <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>
-          Import &amp; Verify
+          Open a .nota file
         </h2>
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-          Upload a .nota file to inspect its contents and check that it is well-formed. The file is read in your
-          browser and is not uploaded anywhere.
+          The file is read in your browser and is not uploaded anywhere. It is then checked against the registry on{' '}
+          {CHAIN_LABEL}.
         </p>
       </div>
 
       <div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".nota,application/json,application/vnd.notareum.nota+json"
-          className="hidden"
-          onChange={handleImport}
-        />
+        <input ref={fileInputRef} type="file" accept=".nota,application/vnd.notareum.nota,application/json" className="hidden" onChange={handleImport} />
         <button
           type="button"
           className="btn-secondary btn-secondary-fill-hover text-sm w-full justify-center"
+          disabled={busy}
           onClick={() => fileInputRef.current?.click()}
         >
-          Upload .nota file
+          {busy ? 'Reading…' : 'Choose a .nota file'}
         </button>
       </div>
 
-      {imported ? (
-        <div className="space-y-3">
-          <div
-            className="rounded-lg px-3 py-2 text-xs flex items-center gap-2"
-            style={{
-              background: imported.valid ? 'rgba(5, 150, 105, 0.12)' : 'rgba(220, 38, 38, 0.12)',
-              color: imported.valid ? '#059669' : '#dc2626',
-            }}
-          >
-            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'currentColor' }} />
-            <span className="font-mono truncate">{imported.fileName}</span>
-            <span>{imported.valid ? 'is well-formed' : 'is not a well-formed .nota file'}</span>
-          </div>
-          {imported.valid && (
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              This confirms the file has every required field in the right shape. It does not yet check the signature
-              against the issuer or look the resource up in the registry, so treat the contents as unverified.
-            </p>
-          )}
-          <pre className="text-xs max-h-96 overflow-auto">{JSON.stringify(imported.parsed, null, 2)}</pre>
-        </div>
-      ) : (
+      {!opened && !busy && (
         <div
           className="text-xs rounded-lg p-6 text-center"
           style={{ background: 'var(--bg)', border: '1px dashed var(--border)', color: 'var(--text-muted)' }}
         >
           No file selected.
         </div>
+      )}
+
+      {opened?.kind === 'invalid' && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' }} role="alert">
+          <div className="text-sm font-semibold">Invalid. This file was refused.</div>
+          <div className="text-xs mt-1 font-mono break-all">{opened.fileName}</div>
+          <p className="text-xs mt-2">{opened.reason}</p>
+          <p className="text-xs mt-2">
+            Nothing from the file is shown, because a file that fails these checks cannot be trusted to say what it
+            appears to say.
+          </p>
+        </div>
+      )}
+
+      {opened?.kind === 'legacy' && <LegacyDraftView fileName={opened.fileName} imported={opened.imported} onContinue={continueToMint} />}
+
+      {opened?.kind === 'nota' && (
+        <NotaFileView
+          fileName={opened.fileName}
+          file={opened.file}
+          standing={opened.standing}
+          busy={busy}
+          onRecheck={() => void open(opened.fileName, opened.bytes)}
+        />
       )}
     </div>
   );
