@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import ConnectButton from '@/components/ConnectButton';
+import DevWalletButton from '@/components/DevWalletButton';
 import Image from 'next/image';
 import { CHAIN_LABEL } from '@/lib/contracts';
 import { useAccount } from 'wagmi';
@@ -191,6 +192,9 @@ export default function EntryPage() {
                   </p>
 
                   <ConnectButton fullWidth />
+                  <div className="mt-3">
+                    <DevWalletButton fullWidth />
+                  </div>
 
                   <div
                     className="mt-6 pt-6 space-y-2.5"
