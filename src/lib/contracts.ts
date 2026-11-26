@@ -52,6 +52,7 @@ export const CONTRACTS = {
   veNota: address(process.env.NEXT_PUBLIC_ADDR_VENOTA),
   validatorStaking: address(process.env.NEXT_PUBLIC_ADDR_STAKING),
   notaRegistry: address(process.env.NEXT_PUBLIC_ADDR_REGISTRY),
+  conformanceGate: address(process.env.NEXT_PUBLIC_ADDR_CONFORMANCE_GATE),
   verificationEngine: address(process.env.NEXT_PUBLIC_ADDR_VERIFICATION_ENGINE),
   slashingManager: address(process.env.NEXT_PUBLIC_ADDR_SLASHING_MANAGER),
   feeManager: address(process.env.NEXT_PUBLIC_ADDR_FEE_MANAGER),
@@ -65,8 +66,25 @@ export function isDeployed(...addresses: (string | undefined)[]): boolean {
   return addresses.length > 0 && addresses.every((a) => !!a && isAddress(a, { strict: false }) && a !== zeroAddress);
 }
 
-/** Addresses in the shape the SDK expects. */
-export const DEFAULT_CONTRACTS: ContractAddresses = CONTRACTS;
+/**
+ * Addresses in the shape the SDK expects. The Conformance Gate is optional:
+ * when it is not configured the SDK asks the registry for its current gate,
+ * which stays correct after governance replaces the gate.
+ */
+export const DEFAULT_CONTRACTS: ContractAddresses = {
+  ...CONTRACTS,
+  conformanceGate: isDeployed(CONTRACTS.conformanceGate) ? CONTRACTS.conformanceGate : undefined,
+};
+
+/**
+ * Confirmations to wait for before a mint is treated as final and its .nota
+ * file is written. A file written before its mint is final can carry a receipt
+ * that points at nothing after a reorganization.
+ */
+export const MINT_CONFIRMATIONS: number = (() => {
+  const n = Number.parseInt(process.env.NEXT_PUBLIC_MINT_CONFIRMATIONS || '1', 10);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+})();
 
 /** Block explorer link for a transaction, when the network has an explorer. */
 export function txUrl(hash: string): string | undefined {
