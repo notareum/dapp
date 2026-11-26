@@ -1,91 +1,73 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useAccount } from 'wagmi';
-import { parseEther } from 'viem';
-import { formatTokenAmount } from '@/lib/format';
-import { ValidatorTier, type ValidatorInfo } from '@notareum/sdk';
+import { useState } from 'react';
+import Link from 'next/link';
+import { formatEther } from 'viem';
+import { useWallet } from '@/hooks/useWallet';
+import { NotareumValidatorStakingABI } from '@notareum/sdk';
+import InfoRow from '@/components/InfoRow';
+import NotDeployed from '@/components/NotDeployed';
 import PageHeader from '@/components/PageHeader';
 import TierBadge from '@/components/TierBadge';
-import { useNotareumFactory } from '@/hooks/useNotareum';
-
-const TIER_THRESHOLDS: { tier: ValidatorTier; min: bigint; label: string; daily: string }[] = [
-  { tier: ValidatorTier.BRONZE, min: 10_000n * 10n ** 18n, label: 'Bronze', daily: '100/day' },
-  { tier: ValidatorTier.SILVER, min: 50_000n * 10n ** 18n, label: 'Silver', daily: '500/day' },
-  { tier: ValidatorTier.GOLD, min: 250_000n * 10n ** 18n, label: 'Gold', daily: '2,500/day' },
-  { tier: ValidatorTier.PLATINUM, min: 1_000_000n * 10n ** 18n, label: 'Platinum', daily: 'Unlimited' },
-];
-
-function projectTier(amount: bigint): ValidatorTier {
-  let tier = ValidatorTier.NONE;
-  for (const t of TIER_THRESHOLDS) {
-    if (amount >= t.min) tier = t.tier;
-  }
-  return tier;
-}
+import TxNotice from '@/components/TxNotice';
+import { ensureAllowance, useNotaToken } from '@/hooks/useNotaToken';
+import { EMPTY_POSITION, useStaking } from '@/hooks/useStaking';
+import { useTx } from '@/hooks/useTx';
+import { CONTRACTS } from '@/lib/contracts';
+import { formatTokenAmount, formatTokenExact, parseTokenAmount } from '@/lib/format';
+import { MIN_STAKE, TIERS, UNBONDING_PERIOD_DAYS, dailyLimitLabel, tierFor } from '@/lib/staking';
 
 export default function StakingPage() {
-  const { address } = useAccount();
-  const getNtm = useNotareumFactory();
+  const { address } = useWallet();
+  const staking = useStaking();
+  const token = useNotaToken(CONTRACTS.validatorStaking);
+  const tx = useTx();
 
   const [amount, setAmount] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [info, setInfo] = useState<ValidatorInfo | null>(null);
 
-  async function loadInfo() {
-    if (!address) return;
-    try {
-      const ntm = await getNtm();
-      if (!ntm) return;
-      const v = await ntm.staking.getValidatorInfo(address);
-      setInfo(v);
-    } catch {
-      setInfo(null);
-    }
+  if (!staking.deployed) {
+    return (
+      <div>
+        <PageHeader
+          title="Staking"
+          description="Stake NOTA to operate as a validator. Higher tiers unlock more daily verifications and reward multipliers."
+        />
+        <NotDeployed what="Validator staking" />
+      </div>
+    );
   }
 
-  useEffect(() => {
-    loadInfo();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address]);
+  const position = staking.position ?? EMPTY_POSITION;
+  const parsed = parseTokenAmount(amount);
+  const stakeAmount = parsed ?? 0n;
+  const totalAfter = position.stakedAmount + stakeAmount;
+  const projectedTier = tierFor(totalAfter);
+  const unbondingTotal = staking.unbonding.filter((r) => !r.claimed).reduce((sum, r) => sum + r.amount, 0n);
 
-  const projectedAmount = amount ? (() => {
-    try {
-      return parseEther(amount);
-    } catch {
-      return 0n;
-    }
-  })() : 0n;
-  const projected = projectTier(projectedAmount + (info?.stakedAmount ?? 0n));
+  const overBalance = token.balance !== undefined && stakeAmount > token.balance;
+  const belowMinimum = stakeAmount > 0n && totalAfter < MIN_STAKE;
+  const needsApproval = stakeAmount > 0n && (token.allowance === undefined || token.allowance < stakeAmount);
+  const canStake = !!address && !tx.busy && stakeAmount > 0n && !overBalance && !belowMinimum;
 
-  async function call(fn: 'stake' | 'unstake' | 'claim') {
-    setMessage(null);
-    setBusy(true);
-    try {
-      const ntm = await getNtm();
-      if (!ntm) throw new Error('SDK not ready');
-      let hash: string;
-      if (fn === 'stake') {
-        if (!amount || projectedAmount <= 0n) {
-          setMessage({ kind: 'err', text: 'Enter a positive amount.' });
-          setBusy(false);
-          return;
-        }
-        hash = await ntm.staking.stake(projectedAmount);
-        setAmount('');
-      } else if (fn === 'unstake') {
-        hash = await ntm.staking.unstake();
-      } else {
-        hash = await ntm.staking.claimStake();
-      }
-      setMessage({ kind: 'ok', text: `${fn}: ${hash.slice(0, 10)}…` });
-      loadInfo();
-    } catch (err) {
-      setMessage({ kind: 'err', text: (err as Error).message || `${fn} failed.` });
-    } finally {
-      setBusy(false);
-    }
+  let hint: string | null = null;
+  if (amount.trim() !== '' && parsed === null) hint = 'Enter a positive number.';
+  else if (overBalance) hint = `That is more than the wallet holds (${formatTokenExact(token.balance, 'NOTA')}).`;
+  else if (belowMinimum) hint = `Total stake would be ${formatTokenExact(totalAfter, 'NOTA')}. The minimum is ${formatTokenExact(MIN_STAKE, 'NOTA')}.`;
+
+  async function handleStake(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canStake) return;
+    const approved = await ensureAllowance(tx, CONTRACTS.validatorStaking, stakeAmount, token.allowance);
+    if (!approved) return;
+    const receipt = await tx.send('Stake', {
+      address: CONTRACTS.validatorStaking,
+      abi: NotareumValidatorStakingABI,
+      functionName: 'stake',
+      args: [stakeAmount],
+    });
+    token.refetch();
+    staking.refetch();
+    if (receipt) setAmount('');
   }
 
   return (
@@ -93,44 +75,77 @@ export default function StakingPage() {
       <PageHeader
         title="Staking"
         description="Stake NOTA to operate as a validator. Higher tiers unlock more daily verifications and reward multipliers."
+        actions={
+          <Link href="/staking/position" className="btn-secondary text-sm whitespace-nowrap">
+            My position
+          </Link>
+        }
       />
 
       {/* Tier thresholds */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {TIER_THRESHOLDS.map((t) => (
-          <div
-            key={t.tier}
-            className="glass-panel p-4"
-            style={{
-              borderColor: info?.tier === t.tier ? 'var(--brand)' : 'var(--card-border)',
-              boxShadow: info?.tier === t.tier ? '0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent)' : undefined,
-            }}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <TierBadge tier={t.tier} size="sm" />
+        {TIERS.map((t) => {
+          const current = position.tier === t.tier;
+          return (
+            <div
+              key={t.tier}
+              className="glass-panel p-4"
+              style={{
+                borderColor: current ? 'var(--brand)' : 'var(--card-border)',
+                boxShadow: current ? '0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent)' : undefined,
+              }}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <TierBadge tier={t.tier} size="sm" />
+                {current && (
+                  <span className="text-xs font-medium" style={{ color: 'var(--brand)' }}>
+                    Current
+                  </span>
+                )}
+              </div>
+              <div className="text-lg font-bold" style={{ color: 'var(--text)' }}>
+                {formatTokenExact(t.min)}
+              </div>
+              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                NOTA minimum
+              </div>
+              <div className="text-xs mt-2 space-y-0.5" style={{ color: 'var(--text-muted)' }}>
+                <div>{dailyLimitLabel(t.tier)} verifications / day</div>
+                <div>{(t.rewardMul / 1000).toFixed(1)}x rewards · {t.slashBps / 100}% slash</div>
+              </div>
             </div>
-            <div className="text-lg font-bold" style={{ color: 'var(--text)' }}>
-              {(Number(t.min) / 1e18).toLocaleString()}
-            </div>
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              NOTA · {t.daily}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6">
-        {/* Current position + stake form */}
-        <div className="glass-panel p-6 space-y-5">
+        {/* Stake form */}
+        <form onSubmit={handleStake} className="glass-panel p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>Stake NOTA</h2>
+            <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>
+              Stake NOTA
+            </h2>
             <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-              Requires a prior NOTA token approval to the validator staking contract.
+              Staking moves NOTA into the validator staking contract. If the contract is not yet approved to pull the
+              amount, your wallet asks for an approval first, then for the stake.
             </p>
           </div>
 
           <div>
-            <label className="label-field" htmlFor="sa">Amount (NOTA)</label>
+            <div className="flex items-center justify-between">
+              <label className="label-field" htmlFor="sa">
+                Amount (NOTA)
+              </label>
+              <button
+                type="button"
+                className="text-xs font-medium mb-2"
+                style={{ color: 'var(--brand)' }}
+                disabled={!token.balance}
+                onClick={() => token.balance !== undefined && setAmount(formatEther(token.balance))}
+              >
+                Wallet: {token.balance === undefined ? '…' : formatTokenExact(token.balance, 'NOTA')}
+              </button>
+            </div>
             <input
               id="sa"
               className="input input-mono"
@@ -139,98 +154,70 @@ export default function StakingPage() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
+            {hint && (
+              <p className="text-xs mt-1.5" style={{ color: '#dc2626' }}>
+                {hint}
+              </p>
+            )}
           </div>
 
-          <div className="rounded-xl p-4 flex items-center justify-between" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
+          <div
+            className="rounded-xl p-4 flex items-center justify-between gap-3"
+            style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}
+          >
             <div>
-              <div className="stat-label mb-1">Projected tier</div>
-              <TierBadge tier={projected} size="md" />
+              <div className="stat-label mb-1">Tier after stake</div>
+              <TierBadge tier={projectedTier} size="md" />
             </div>
-            <div className="text-right">
-              <div className="stat-label mb-1">After stake</div>
-              <div className="text-sm font-mono font-semibold" style={{ color: 'var(--text)' }}>
-                {formatTokenAmount((info?.stakedAmount ?? 0n) + projectedAmount, { symbol: 'NOTA' })}
+            <div className="text-right min-w-0">
+              <div className="stat-label mb-1">Total staked</div>
+              <div className="text-sm font-mono font-semibold truncate" style={{ color: 'var(--text)' }}>
+                {formatTokenExact(totalAfter, 'NOTA')}
               </div>
             </div>
           </div>
 
-          {message && (
-            <div
-              className="text-xs rounded-lg px-3 py-2.5"
-              style={{
-                background: message.kind === 'ok' ? 'rgba(5, 150, 105, 0.12)' : 'rgba(220, 38, 38, 0.12)',
-                color: message.kind === 'ok' ? '#059669' : '#dc2626',
-              }}
-            >
-              {message.text}
+          <TxNotice tx={tx} />
+
+          <button
+            type="submit"
+            disabled={!canStake}
+            className="btn-primary text-sm"
+            style={{ opacity: canStake ? 1 : 0.5, cursor: canStake ? 'pointer' : 'not-allowed' }}
+          >
+            {tx.busy ? 'Working…' : needsApproval ? 'Approve and stake' : 'Stake'}
+          </button>
+        </form>
+
+        {/* Summary */}
+        <div className="glass-panel p-6 space-y-4">
+          <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>
+            Your stake
+          </h2>
+
+          {staking.isError ? (
+            <p className="text-sm" style={{ color: '#dc2626' }}>
+              Could not read your position from the staking contract on this network.
+            </p>
+          ) : (
+            <div>
+              <InfoRow label="Current tier" value={<TierBadge tier={position.tier} size="md" />} />
+              <InfoRow label="Staked" value={formatTokenAmount(position.stakedAmount, { symbol: 'NOTA' })} />
+              <InfoRow label="Rewards accrued" value={formatTokenAmount(position.rewardsAccrued, { symbol: 'NOTA' })} />
+              <InfoRow label="Unbonding" value={formatTokenAmount(unbondingTotal, { symbol: 'NOTA' })} />
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => call('stake')}
-              disabled={busy || !address}
-              className="btn-primary text-sm"
-              style={{ opacity: busy || !address ? 0.5 : 1 }}
-            >
-              {busy ? '…' : 'Stake'}
-            </button>
-            <button
-              type="button"
-              onClick={() => call('unstake')}
-              disabled={busy || !address || !info || info.stakedAmount === 0n}
-              className="btn-secondary text-sm"
-              style={{ opacity: busy || !address || !info || info.stakedAmount === 0n ? 0.5 : 1 }}
-            >
-              Unstake (initiate)
-            </button>
-            <button
-              type="button"
-              onClick={() => call('claim')}
-              disabled={busy || !address || !info || info.unbondingAmount === 0n}
-              className="btn-secondary text-sm"
-              style={{ opacity: busy || !address || !info || info.unbondingAmount === 0n ? 0.5 : 1 }}
-            >
-              Claim (after unbonding)
-            </button>
-          </div>
-        </div>
-
-        {/* Current position */}
-        <div className="glass-panel p-6 space-y-4">
-          <h2 className="text-lg font-semibold" style={{ color: 'var(--text)' }}>My Position</h2>
-
-          <div className="space-y-3">
-            <Row label="Current tier" value={<TierBadge tier={info?.tier ?? ValidatorTier.NONE} size="md" />} />
-            <Row label="Staked" value={<span className="font-mono text-sm font-semibold">{formatTokenAmount(info?.stakedAmount ?? 0n, { symbol: 'NOTA' })}</span>} />
-            <Row
-              label="Daily remaining"
-              value={
-                <span className="font-mono text-sm font-semibold">
-                  {info?.tier === ValidatorTier.PLATINUM ? '∞' : (info?.dailyVerifications ?? 0n).toString()}
-                </span>
-              }
-            />
-            <Row label="Slash count" value={<span className="font-mono text-sm">{info?.slashCount ?? 0}</span>} />
-            <Row label="Unbonding" value={<span className="font-mono text-sm">{formatTokenAmount(info?.unbondingAmount ?? 0n, { symbol: 'NOTA' })}</span>} />
-            <Row label="Active" value={<span className="font-mono text-sm">{info?.isActive ? 'yes' : 'no'}</span>} />
-          </div>
-
-          <p className="text-xs pt-3" style={{ borderTop: '1px solid var(--border)', color: 'var(--text-muted)' }}>
-            Unbonding period is 14 days. After unstaking you must wait before claiming.
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Unstaking starts a {UNBONDING_PERIOD_DAYS}-day unbonding period before the tokens can be withdrawn. Manage
+            rewards and withdrawals under{' '}
+            <Link href="/staking/position" style={{ color: 'var(--brand)' }}>
+              My position
+            </Link>
+            .
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-      <div className="stat-label">{label}</div>
-      <div style={{ color: 'var(--text)' }}>{value}</div>
     </div>
   );
 }
