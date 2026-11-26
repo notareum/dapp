@@ -33,6 +33,22 @@ jobs:
 
       - name: Build static site
         run: npm run build
+        env:
+          # Public, build-time settings from repository variables (Settings > Variables).
+          # Any that are unset stay empty, which is the same as before this block existed.
+          NEXT_PUBLIC_WC_PROJECT_ID: ${{ vars.NEXT_PUBLIC_WC_PROJECT_ID }}
+          NEXT_PUBLIC_CHAIN: ${{ vars.NEXT_PUBLIC_CHAIN }}
+          NEXT_PUBLIC_RPC_URL: ${{ vars.NEXT_PUBLIC_RPC_URL }}
+          NEXT_PUBLIC_DEPLOY_BLOCK: ${{ vars.NEXT_PUBLIC_DEPLOY_BLOCK }}
+          NEXT_PUBLIC_ADDR_ACCESS_MANAGER: ${{ vars.NEXT_PUBLIC_ADDR_ACCESS_MANAGER }}
+          NEXT_PUBLIC_ADDR_TOKEN: ${{ vars.NEXT_PUBLIC_ADDR_TOKEN }}
+          NEXT_PUBLIC_ADDR_VENOTA: ${{ vars.NEXT_PUBLIC_ADDR_VENOTA }}
+          NEXT_PUBLIC_ADDR_STAKING: ${{ vars.NEXT_PUBLIC_ADDR_STAKING }}
+          NEXT_PUBLIC_ADDR_REGISTRY: ${{ vars.NEXT_PUBLIC_ADDR_REGISTRY }}
+          NEXT_PUBLIC_ADDR_VERIFICATION_ENGINE: ${{ vars.NEXT_PUBLIC_ADDR_VERIFICATION_ENGINE }}
+          NEXT_PUBLIC_ADDR_SLASHING_MANAGER: ${{ vars.NEXT_PUBLIC_ADDR_SLASHING_MANAGER }}
+          NEXT_PUBLIC_ADDR_FEE_MANAGER: ${{ vars.NEXT_PUBLIC_ADDR_FEE_MANAGER }}
+          NEXT_PUBLIC_AIRDROP_API_URL: ${{ vars.NEXT_PUBLIC_AIRDROP_API_URL }}
 
       - name: Upload exported site over FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
