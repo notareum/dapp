@@ -1,25 +1,31 @@
 'use client';
 
 import Link from 'next/link';
+import NotDeployed from '@/components/NotDeployed';
 import PageHeader from '@/components/PageHeader';
-import CreateNotaForm from '@/components/nota/CreateNotaForm';
+import MintNotaForm from '@/components/nota/MintNotaForm';
+import { CONTRACTS, isDeployed } from '@/lib/contracts';
 
 export default function NotaPage() {
   return (
     <div>
       <PageHeader
         title=".nota Files"
-        description="Create and sign portable .nota files. A .nota file captures a resource reference plus a cryptographic signature that anyone can check."
+        description="A .nota file is created by minting it. You describe a resource, sign the description, and the registry records it. The file you download carries the content, your signature and the registry's receipt."
         actions={
           <Link href="/nota/import" className="btn-secondary text-sm whitespace-nowrap">
-            Import and verify
+            Open a file
           </Link>
         }
       />
 
-      <div className="max-w-2xl">
-        <CreateNotaForm />
-      </div>
+      {isDeployed(CONTRACTS.notaRegistry) ? (
+        <div className="max-w-2xl">
+          <MintNotaForm heading="Create .nota" />
+        </div>
+      ) : (
+        <NotDeployed what="Creating .nota files" />
+      )}
     </div>
   );
 }
