@@ -4,7 +4,7 @@
 
 **The Trust Layer for Web3**
 
-Register resources, create .nota files, stake NOTA, and participate in the verification network.
+Mint and check .nota files, stake NOTA, and participate in the verification network.
 
 [![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -18,7 +18,7 @@ Register resources, create .nota files, stake NOTA, and participate in the verif
 
 ## Overview
 
-The Notareum dApp is the primary interface for interacting with the Notareum Protocol. It connects to the on-chain smart contracts via the [`@notareum/sdk`](https://github.com/notareum/notareum-ts-sdk) and provides a complete workflow for resource registration, verification, staking, and governance.
+The Notareum dApp is the primary interface for interacting with the Notareum Protocol (v1.1). It connects to the on-chain smart contracts via the [`@notareum/sdk`](https://github.com/notareum/notareum-ts-sdk) and provides a complete workflow for minting .nota files, checking them, social verification, staking, and governance.
 
 ## Pages
 
@@ -32,14 +32,27 @@ The Notareum dApp is the primary interface for interacting with the Notareum Pro
 | `/airdrop/referrals` | Invitation link, rules and the people invited |
 | `/airdrop/activity` | The member's submissions and points ledger |
 | `/airdrop/review` | Review queue for program administrators |
-| `/registry`, `/registry/search`, `/registry/my-resources` | Register and resolve resources |
-| `/nota`, `/nota/import` | Create and sign .nota files; import and inspect them |
-| `/verification`, `/verification/attest`, `/verification/disputes` | Request verification, attest as a validator, file disputes |
+| `/registry` | Mint a .nota file: form, Conformance Gate preflight, EIP-712 signature, mint, download |
+| `/registry/search` | Look a minted file up by notaId, alias or resource ID; rebuild its .nota file from the chain |
+| `/registry/my-resources` | The files the connected wallet has minted, with their current status |
+| `/nota` | Create a .nota file (the same mint flow), including from an imported v1.0 draft |
+| `/nota/import` | Open a .nota file and show what the registry says about it; import a v1.0 JSON document as a draft |
+| `/verification`, `/verification/attest` | Request social verification of a file by notaId; attest as a validator |
+| `/verification/disputes` | File a dispute against a validator |
 | `/staking`, `/staking/position` | Stake and unstake NOTA, unbonding, rewards |
 | `/governance`, `/governance/locks` | Lock NOTA for veNOTA and manage locks |
 | `/explorer` | Search resources, recent protocol activity |
 
-The registry, .nota and verification pages still use the v1.0 SDK. The v1.1 mint flow needs a published v1.1 SDK and is not in this build.
+### Protocol v1.1 in the dApp
+
+In v1.1 a `.nota` file is a binary container that exists only once its content has been minted through the registry, so "register a resource" and "create a .nota file" are one action. What the screens are careful about:
+
+- **Nothing is a .nota file before the mint confirms.** The download appears only after the transaction has `NEXT_PUBLIC_MINT_CONFIRMATIONS` confirmations, and the file is written from the registry's `NotaMinted` event.
+- **Registered is not verified.** A minted file has passed the Conformance Gate. Only a file that validators attested to is shown as socially verified.
+- **An imported file is never taken at its word.** `/nota/import` reads the container strictly, recomputes its identifiers, checks the signature, refuses a file minted on any registry but the configured one, and then asks the registry for the record. It shows one of: invalid, not confirmed, registered, socially verified, or a warning (disputed, revoked, superseded, expired).
+- **A v1.0 JSON document is a draft.** Whatever it says about being verified is dropped. It can be loaded into the mint form and minted by the connected wallet.
+
+The dispute page still files disputes by resource ID, which is what the deployed `NotareumSlashingManager` takes.
 
 ## Tech Stack
 
@@ -50,8 +63,8 @@ The registry, .nota and verification pages still use the v1.0 SDK. The v1.1 mint
 | **Tailwind CSS 3** | Styling |
 | **wagmi + viem** | Wallet connection and chain interaction |
 | **ConnectKit** | Wallet modal UI |
-| **@notareum/sdk** | Protocol SDK (contract clients + core) |
-| **ethers v6** | Signer bridge for SDK |
+| **@notareum/sdk** | Protocol SDK: the .nota format, the mint flow, registry reads, contract ABIs |
+| **ethers v6** | Read-only provider for the SDK |
 | **next-themes** | Dark/light mode |
 
 ## Project Structure
@@ -75,15 +88,23 @@ src/
 │   ├── Sidebar.tsx             # Collapsible sidebar nav
 │   ├── Web3Provider.tsx        # wagmi + ConnectKit provider
 │   ├── ConnectButton.tsx       # Wallet connect button
-│   ├── StatusBadge.tsx         # Verification status badge
+│   ├── StatusBadge.tsx         # Registry status of a file (Registered ... Superseded)
 │   ├── TierBadge.tsx           # Validator tier badge
-│   ├── ResourceCard.tsx        # Resource display card
+│   ├── ResourceCard.tsx        # A minted file's registry record
+│   ├── nota/                   # Mint form, file reader, legacy draft view
+│   ├── registry/               # Registry search
+│   ├── verification/           # Request and attest forms
 │   └── PageHeader.tsx          # Page title component
-├── hooks/                      # Contract reads, transactions, airdrop data
+├── hooks/                      # Contract reads, transactions, registry lookups, airdrop data
 ├── lib/
 │   ├── contracts.ts            # Network and contract addresses, from the environment
+│   ├── resources.ts            # Resource types, chains, status labels
+│   ├── txErrors.ts             # Contract reverts as sentences
+│   ├── sdkErrors.ts            # SDK and .nota reader errors as sentences
 │   ├── airdrop/                # Airdrop API client and browser session
 │   └── format.ts               # Token amount formatting
+scripts/
+└── local-chain-setup.mjs       # Grants the engine its role on a local Hardhat node
 └── public/                     # Logos, favicons, assets
 ```
 
@@ -116,10 +137,47 @@ Copy `.env.example` to `.env.local`. Every value is a `NEXT_PUBLIC_*` build-time
 
 - `NEXT_PUBLIC_WC_PROJECT_ID`: WalletConnect project ID from [WalletConnect Cloud](https://cloud.walletconnect.com/).
 - `NEXT_PUBLIC_CHAIN`, `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_ADDR_*`: the network and deployed contract addresses. A page whose contract is not set says so instead of calling it.
+- `NEXT_PUBLIC_ADDR_CONFORMANCE_GATE`: optional. When unset the dApp asks the registry for its current gate.
+- `NEXT_PUBLIC_MINT_CONFIRMATIONS`: confirmations to wait for before a minted file is offered for download. Default 1.
 - `NEXT_PUBLIC_AIRDROP_API_URL`: the airdrop API, including `/api/v1`. Development builds default to `http://localhost:8000/api/v1`; a production build without it shows the airdrop as not open.
 - `NEXT_PUBLIC_DEV_WALLET`: development only. Connects one of Hardhat's public test accounts so flows can be driven without a wallet extension. Never part of a production build.
 
 The production deploy reads the same names from the repository's Actions variables.
+
+### The SDK dependency
+
+The registry, .nota and verification pages need `@notareum/sdk` for protocol v1.1, which is not on npm yet (npm has 1.0.0, the v1.0 protocol). Until it is published, `package.json` points at a locally packed tarball:
+
+```json
+"@notareum/sdk": "file:../notareum-ts-sdk/notareum-sdk-2.0.0-local.0.tgz"
+```
+
+That path exists only on a machine with the SDK checked out next to this repository, so `npm ci` in CI fails and **this branch cannot deploy until the SDK is published**. After publishing, switch to the registry version and commit both files:
+
+```bash
+npm install @notareum/sdk@^2.0.0
+```
+
+### Local chain
+
+To run the registry, .nota and verification pages against a local Hardhat node:
+
+```bash
+# in ../contracts
+npx hardhat node
+npx hardhat run scripts/deploy-all.ts --network localhost
+```
+
+Put the printed addresses in `.env.local` with `NEXT_PUBLIC_CHAIN=localhost` and `NEXT_PUBLIC_DEV_WALLET=0`, then:
+
+```bash
+node scripts/local-chain-setup.mjs --validators
+npm run dev -- --port 3110
+```
+
+`deploy-all.ts` grants no roles, and without `ROLE_OPERATOR` the VerificationEngine cannot change a file's status, so requesting verification reverts. `local-chain-setup.mjs` grants that role and, with `--validators`, stakes Hardhat accounts #1 to #3 so that a Basic request can reach its quorum of three. It refuses to run on any chain but 31337.
+
+The Hardhat node's clock starts at the date pinned in `contracts/hardhat.config.ts`, not at the current time. The mint flow takes `issuedAt` from the chain's clock, so this needs no adjustment.
 
 ### Airdrop program
 
