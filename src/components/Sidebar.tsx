@@ -35,6 +35,25 @@ const navItems: NavItem[] = [
     ),
   },
   {
+    href: '/airdrop',
+    label: 'Airdrop',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M12 8v13" />
+        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+      </svg>
+    ),
+    children: [
+      { href: '/airdrop', label: 'Overview' },
+      { href: '/airdrop/campaign', label: 'Exchange Campaign' },
+      { href: '/airdrop/leaderboard', label: 'Leaderboard' },
+      { href: '/airdrop/referrals', label: 'Invitations' },
+      { href: '/airdrop/activity', label: 'Activity' },
+    ],
+  },
+  {
     href: '/registry',
     label: 'Registry',
     icon: (
@@ -153,7 +172,7 @@ export default function Sidebar() {
     for (const item of navItems) {
       if (item.children) {
         const match = item.children.some(c => normalizePath(c.href) === current);
-        const parentMatch = normalizePath(item.href) === current;
+        const parentMatch = normalizePath(item.href) === current || current.startsWith(normalizePath(item.href) + '/');
         if (match || parentMatch) {
           setExpandedSections(prev => new Set(prev).add(item.href));
         }
@@ -171,6 +190,8 @@ export default function Sidebar() {
 
   const isParentActive = (item: NavItem) => {
     if (isActive(item.href)) return true;
+    // Pages under a section that are not listed in the menu still belong to it.
+    if (item.children && currentPath.startsWith(normalizePath(item.href) + '/')) return true;
     return item.children?.some(c => isActive(c.href)) ?? false;
   };
 

@@ -3,18 +3,23 @@
 import Sidebar from '@/components/Sidebar';
 import { useAccount } from 'wagmi';
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { captureReferralFromUrl, rememberDestination } from '@/lib/airdrop/session';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { isConnected, isConnecting, isReconnecting } = useAccount();
 
   useEffect(() => {
-    // If not connected and not mid-connect, send back to entry.
+    // If not connected and not mid-connect, send back to entry. Keep hold of an
+    // invitation code and of where they were going, so connecting brings them back.
     if (!isConnected && !isConnecting && !isReconnecting) {
+      captureReferralFromUrl();
+      if (pathname && pathname !== '/') rememberDestination(pathname);
       router.replace('/');
     }
-  }, [isConnected, isConnecting, isReconnecting, router]);
+  }, [isConnected, isConnecting, isReconnecting, router, pathname]);
 
   return (
     <div className="flex min-h-screen" style={{ background: 'var(--bg)' }}>

@@ -5,8 +5,12 @@ import { useEffect, useState } from 'react';
 import ConnectButton from '@/components/ConnectButton';
 import DevWalletButton from '@/components/DevWalletButton';
 import Image from 'next/image';
+import { api, isApiConfigured } from '@/lib/airdrop/api';
+import { captureReferralFromUrl, storedReferralCode, takeDestination } from '@/lib/airdrop/session';
+import { formatCount } from '@/lib/airdrop/text';
 import { CHAIN_LABEL } from '@/lib/contracts';
 import { useAccount } from 'wagmi';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 
@@ -16,11 +20,27 @@ export default function EntryPage() {
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
+  const [invited, setInvited] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    // An invitation link is /?ref=CODE. Keep the code until they sign in to the program.
+    captureReferralFromUrl();
+    setInvited(storedReferralCode() !== null);
+  }, []);
+
+  const campaign = useQuery({
+    queryKey: ['airdrop', 'stats'],
+    queryFn: api.stats,
+    enabled: isApiConfigured,
+    staleTime: 60_000,
+    retry: false,
+  });
 
   useEffect(() => {
     if (isConnected) {
-      router.replace('/dashboard');
+      // Back to the page they asked for, to the airdrop if they were invited, else the dashboard.
+      router.replace(takeDestination() ?? (storedReferralCode() ? '/airdrop' : '/dashboard'));
     }
   }, [isConnected, router]);
 
@@ -112,6 +132,37 @@ export default function EntryPage() {
               >
                 Connect your wallet to register resources, create .nota files, and participate in the verification network.
               </p>
+
+              {/* Airdrop program */}
+              {isApiConfigured && (
+                <div
+                  className="glass-panel p-4 mb-3 max-w-lg flex items-start gap-3"
+                  style={{ borderColor: 'color-mix(in srgb, var(--brand) 35%, var(--card-border))' }}
+                >
+                  <div
+                    className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{ background: 'var(--brand)', color: '#ffffff' }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="8" width="18" height="4" rx="1" />
+                      <path d="M12 8v13" />
+                      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+                      <path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm mb-0.5" style={{ color: 'var(--text)' }}>
+                      {invited ? 'You were invited to the airdrop' : 'The airdrop program is open'}
+                    </div>
+                    <div className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                      Earn points by asking the exchanges you use to support .nota.
+                      {campaign.data && campaign.data.members > 0
+                        ? ` ${formatCount(campaign.data.members)} members have sent ${formatCount(campaign.data.posts + campaign.data.tickets)} requests so far.`
+                        : ' Connect your wallet to join.'}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Feature cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
