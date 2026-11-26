@@ -64,8 +64,8 @@ const navItems: NavItem[] = [
       </svg>
     ),
     children: [
-      { href: '/registry', label: 'Register Resource' },
-      { href: '/registry/my-resources', label: 'My Resources' },
+      { href: '/registry', label: 'Mint a File' },
+      { href: '/registry/my-resources', label: 'My Files' },
       { href: '/registry/search', label: 'Search' },
     ],
   },

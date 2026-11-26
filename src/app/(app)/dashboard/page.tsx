@@ -130,7 +130,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <QuickAction
               href="/registry"
-              label="Register"
+              label="Mint .nota"
               icon={
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19" />
@@ -139,8 +139,8 @@ export default function DashboardPage() {
               }
             />
             <QuickAction
-              href="/nota"
-              label="Create .nota"
+              href="/nota/import"
+              label="Open a .nota"
               icon={
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -172,19 +172,19 @@ export default function DashboardPage() {
           <FeatureCard
             href="/registry"
             title="Registry"
-            description="Register and resolve blockchain resources across every chain."
+            description="Mint .nota files onto the registry and look up the ones others have minted."
             icon="registry"
           />
           <FeatureCard
             href="/nota"
             title=".nota Files"
-            description="Create signed .nota files and import ones shared with you."
+            description="Create a .nota file by minting it, and check files shared with you."
             icon="nota"
           />
           <FeatureCard
             href="/verification"
             title="Verification"
-            description="Request verification or attest as a validator."
+            description="Request social verification of a file, or attest as a validator."
             icon="verify"
           />
           <FeatureCard
