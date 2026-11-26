@@ -2,11 +2,10 @@
  * Validator staking constants, mirrored from NotareumValidatorStaking.sol.
  *
  * Tier values follow the contract's `Tier` enum (NONE, BASIC, PROFESSIONAL,
- * ENTERPRISE, INSTITUTIONAL). The SDK's `ValidatorTier` enum has the same
- * numeric values under different member names.
+ * ENTERPRISE, INSTITUTIONAL), which the SDK exports as `StakingTier`.
  */
 
-import { ValidatorTier } from '@notareum/sdk';
+import { StakingTier } from '@notareum/sdk';
 
 export const ONE_NOTA = 10n ** 18n;
 
@@ -14,7 +13,7 @@ export const ONE_NOTA = 10n ** 18n;
 export const UNBONDING_PERIOD_DAYS = 14;
 
 export interface TierSpec {
-  tier: ValidatorTier;
+  tier: StakingTier;
   label: string;
   /** Minimum total stake for the tier, in wei. */
   min: bigint;
@@ -27,14 +26,14 @@ export interface TierSpec {
 }
 
 export const TIERS: TierSpec[] = [
-  { tier: ValidatorTier.BRONZE, label: 'Basic', min: 10_000n * ONE_NOTA, dailyLimit: 100n, slashBps: 2500, rewardMul: 1000 },
-  { tier: ValidatorTier.SILVER, label: 'Professional', min: 50_000n * ONE_NOTA, dailyLimit: 500n, slashBps: 3500, rewardMul: 1500 },
-  { tier: ValidatorTier.GOLD, label: 'Enterprise', min: 250_000n * ONE_NOTA, dailyLimit: 2500n, slashBps: 5000, rewardMul: 2500 },
-  { tier: ValidatorTier.PLATINUM, label: 'Institutional', min: 1_000_000n * ONE_NOTA, dailyLimit: null, slashBps: 7500, rewardMul: 4000 },
+  { tier: StakingTier.BASIC, label: 'Basic', min: 10_000n * ONE_NOTA, dailyLimit: 100n, slashBps: 2500, rewardMul: 1000 },
+  { tier: StakingTier.PROFESSIONAL, label: 'Professional', min: 50_000n * ONE_NOTA, dailyLimit: 500n, slashBps: 3500, rewardMul: 1500 },
+  { tier: StakingTier.ENTERPRISE, label: 'Enterprise', min: 250_000n * ONE_NOTA, dailyLimit: 2500n, slashBps: 5000, rewardMul: 2500 },
+  { tier: StakingTier.INSTITUTIONAL, label: 'Institutional', min: 1_000_000n * ONE_NOTA, dailyLimit: null, slashBps: 7500, rewardMul: 4000 },
 ];
 
 export const TIER_LABEL: Record<number, string> = {
-  [ValidatorTier.NONE]: 'None',
+  [StakingTier.NONE]: 'None',
   ...Object.fromEntries(TIERS.map((t) => [t.tier, t.label])),
 };
 
@@ -46,8 +45,8 @@ export function tierSpec(tier: number): TierSpec | undefined {
 }
 
 /** The tier a total stake earns (same thresholds as the contract). */
-export function tierFor(amount: bigint): ValidatorTier {
-  let tier = ValidatorTier.NONE;
+export function tierFor(amount: bigint): StakingTier {
+  let tier = StakingTier.NONE;
   for (const t of TIERS) {
     if (amount >= t.min) tier = t.tier;
   }

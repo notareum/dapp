@@ -6,7 +6,7 @@ import { getAddress, isAddress, parseEventLogs, stringToHex, zeroAddress, type A
 import { useConfig, useReadContract } from 'wagmi';
 import { useWallet } from '@/hooks/useWallet';
 import { getPublicClient, readContracts } from 'wagmi/actions';
-import { NotareumSlashingManagerABI, NotareumValidatorStakingABI, ValidatorTier } from '@notareum/sdk';
+import { NotareumSlashingManagerABI, NotareumValidatorStakingABI, StakingTier } from '@notareum/sdk';
 import NotDeployed from '@/components/NotDeployed';
 import PageHeader from '@/components/PageHeader';
 import TierBadge from '@/components/TierBadge';
@@ -28,8 +28,8 @@ const BONDS = [
 ];
 
 function bondForTier(tier: number): bigint {
-  if (tier === ValidatorTier.PLATINUM || tier === ValidatorTier.GOLD) return BONDS[2].bond;
-  if (tier === ValidatorTier.SILVER) return BONDS[1].bond;
+  if (tier === StakingTier.INSTITUTIONAL || tier === StakingTier.ENTERPRISE) return BONDS[2].bond;
+  if (tier === StakingTier.PROFESSIONAL) return BONDS[1].bond;
   return BONDS[0].bond;
 }
 
