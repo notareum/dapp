@@ -146,17 +146,18 @@ The production deploy reads the same names from the repository's Actions variabl
 
 ### The SDK dependency
 
-The registry, .nota and verification pages need `@notareum/sdk` for protocol v1.1, which is not on npm yet (npm has 1.0.0, the v1.0 protocol). Until it is published, `package.json` points at a locally packed tarball:
+The registry, .nota and verification pages use `@notareum/sdk` 2.x, the SDK for protocol v1.1. The 1.x line is the v1.0 protocol and is not compatible.
 
-```json
-"@notareum/sdk": "file:../notareum-ts-sdk/notareum-sdk-2.0.0-local.0.tgz"
-```
-
-That path exists only on a machine with the SDK checked out next to this repository, so `npm ci` in CI fails and **this branch cannot deploy until the SDK is published**. After publishing, switch to the registry version and commit both files:
+To try an SDK build that is not released yet, pack it in the SDK checkout and install the tarball here:
 
 ```bash
-npm install @notareum/sdk@^2.0.0
+# in ../notareum-ts-sdk
+npm run build && npm pack
+# in this repository
+npm install ../notareum-ts-sdk/notareum-sdk-<version>.tgz
 ```
+
+Do not commit that dependency: `npm ci` in CI cannot resolve a local path, so the branch would not deploy.
 
 ### Local chain
 
