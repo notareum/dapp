@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader';
 import ResourceCard from '@/components/ResourceCard';
 import StatTile from '@/components/StatTile';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
-import { useResolveResource } from '@/hooks/useResolveResource';
+import { useRegistryLookup } from '@/hooks/useRegistryLookup';
 import { CHAIN, CHAIN_LABEL, CONTRACTS, isDeployed, txUrl } from '@/lib/contracts';
 import { formatTokenAmount, truncateMiddle } from '@/lib/format';
 
@@ -15,7 +15,7 @@ const token = { address: CONTRACTS.notaToken, abi: NotareumNOTATokenABI, chainId
 const veNota = { address: CONTRACTS.veNota, abi: NotareumVeNOTAABI, chainId: CHAIN.id } as const;
 
 export default function ExplorerPage() {
-  const { resolve, result, busy, error } = useResolveResource();
+  const { lookup, result, busy, error } = useRegistryLookup();
   const [query, setQuery] = useState('');
 
   const registryDeployed = isDeployed(CONTRACTS.notaRegistry);
@@ -54,7 +54,7 @@ export default function ExplorerPage() {
     <div>
       <PageHeader
         title="Explorer"
-        description="Search the Notareum Registry by resource ID or alias, and see what the protocol contracts hold right now."
+        description="Search the Notareum Registry for a minted .nota file by notaId, alias or resource ID, and see what the protocol contracts hold right now."
       />
 
       {/* Search */}
@@ -62,7 +62,7 @@ export default function ExplorerPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void resolve(query);
+            void lookup(query);
           }}
           className="glass-panel p-4 sm:p-5 flex flex-col sm:flex-row gap-3 mb-6"
         >
@@ -87,7 +87,7 @@ export default function ExplorerPage() {
             <input
               className="flex-1 min-w-0 bg-transparent outline-none text-sm font-mono py-2.5"
               style={{ color: 'var(--text)' }}
-              placeholder="Search by resource ID or alias"
+              placeholder="Search by notaId, alias or resource ID"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -113,7 +113,13 @@ export default function ExplorerPage() {
           <h2 className="text-lg font-semibold mb-4" style={{ color: 'var(--text)' }}>
             Result
           </h2>
-          <ResourceCard {...result} />
+          <ResourceCard
+            record={result.record}
+            resource={result.resource}
+            alias={result.alias}
+            canonical={result.canonical}
+            now={result.now}
+          />
         </div>
       )}
 
@@ -137,19 +143,19 @@ export default function ExplorerPage() {
           <StatTile label="Voting power" value={show(votingPower)} hint={veDeployed ? 'Total veNOTA' : unavailable} />
         </div>
         <p className="text-xs mt-3" style={{ color: 'var(--text-muted)' }}>
-          Read live from the token, staking and veNOTA contracts. Counts of registrations, verifications and validators
+          Read live from the token, staking and veNOTA contracts. Counts of minted files, verifications and validators
           need an indexer and are not shown.
         </p>
       </section>
 
-      {/* Recent staking and governance events */}
+      {/* Recent protocol events */}
       <section>
         <h2 className="text-lg font-semibold mb-4" style={{ color: 'var(--text)' }}>
           Recent Activity
         </h2>
-        {!(isDeployed(CONTRACTS.validatorStaking) || isDeployed(CONTRACTS.veNota)) ? (
+        {!(isDeployed(CONTRACTS.validatorStaking) || isDeployed(CONTRACTS.veNota) || registryDeployed) ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-            Nothing to show: the staking and veNOTA contracts are not deployed on {CHAIN_LABEL} yet.
+            Nothing to show: the protocol contracts are not deployed on {CHAIN_LABEL} yet.
           </div>
         ) : activity.isLoading ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -161,7 +167,7 @@ export default function ExplorerPage() {
           </div>
         ) : !activity.data || activity.data.length === 0 ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-            No staking or governance events in the last 5,000 blocks.
+            No registry, verification, staking or governance events in the last 5,000 blocks.
           </div>
         ) : (
           <div className="glass-panel divide-y" style={{ borderColor: 'var(--card-border)' }}>

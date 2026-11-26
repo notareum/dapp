@@ -1,6 +1,11 @@
 'use client';
 
-import { NotareumValidatorStakingABI, NotareumVeNOTAABI } from '@notareum/sdk';
+import {
+  NotareumNotaRegistryABI,
+  NotareumValidatorStakingABI,
+  NotareumVeNOTAABI,
+  NotareumVerificationEngineABI,
+} from '@notareum/sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useConfig } from 'wagmi';
 import { getPublicClient } from 'wagmi/actions';
@@ -36,19 +41,39 @@ const VENOTA_EVENTS: Record<string, string> = {
   Withdrawn: 'Withdrew lock',
 };
 
+const REGISTRY_EVENTS: Record<string, string> = {
+  NotaMinted: 'Minted a .nota file',
+  NotaRevoked: 'Revoked a .nota file',
+};
+
+const ENGINE_EVENTS: Record<string, string> = {
+  VerificationRequested: 'Requested verification',
+  VerificationResolved: 'Verification resolved',
+};
+
 /**
- * Recent staking and veNOTA events, read straight from the node's logs for the
- * last few thousand blocks. No indexer involved, so it is a short window, not a
- * full history.
+ * Recent registry, verification, staking and veNOTA events, read straight from
+ * the node's logs for the last few thousand blocks. No indexer involved, so it
+ * is a short window, not a full history.
  */
 export function useRecentActivity(limit = 12) {
   const config = useConfig();
   const stakingDeployed = isDeployed(CONTRACTS.validatorStaking);
   const veDeployed = isDeployed(CONTRACTS.veNota);
+  const registryDeployed = isDeployed(CONTRACTS.notaRegistry);
+  const engineDeployed = isDeployed(CONTRACTS.verificationEngine);
 
   return useQuery<ActivityItem[]>({
-    queryKey: ['recent-activity', CHAIN.id, CONTRACTS.validatorStaking, CONTRACTS.veNota, limit],
-    enabled: stakingDeployed || veDeployed,
+    queryKey: [
+      'recent-activity',
+      CHAIN.id,
+      CONTRACTS.validatorStaking,
+      CONTRACTS.veNota,
+      CONTRACTS.notaRegistry,
+      CONTRACTS.verificationEngine,
+      limit,
+    ],
+    enabled: stakingDeployed || veDeployed || registryDeployed || engineDeployed,
     retry: false,
     queryFn: async () => {
       const client = getPublicClient(config, { chainId: CHAIN.id });
@@ -57,12 +82,18 @@ export function useRecentActivity(limit = 12) {
       const windowStart = latest > WINDOW_BLOCKS ? latest - WINDOW_BLOCKS : 0n;
       const fromBlock = windowStart > DEPLOY_BLOCK ? windowStart : DEPLOY_BLOCK;
 
-      const [stakingLogs, veLogs] = await Promise.all([
+      const [stakingLogs, veLogs, registryLogs, engineLogs] = await Promise.all([
         stakingDeployed
           ? client.getContractEvents({ address: CONTRACTS.validatorStaking, abi: NotareumValidatorStakingABI, fromBlock, toBlock: latest })
           : Promise.resolve([]),
         veDeployed
           ? client.getContractEvents({ address: CONTRACTS.veNota, abi: NotareumVeNOTAABI, fromBlock, toBlock: latest })
+          : Promise.resolve([]),
+        registryDeployed
+          ? client.getContractEvents({ address: CONTRACTS.notaRegistry, abi: NotareumNotaRegistryABI, fromBlock, toBlock: latest })
+          : Promise.resolve([]),
+        engineDeployed
+          ? client.getContractEvents({ address: CONTRACTS.verificationEngine, abi: NotareumVerificationEngineABI, fromBlock, toBlock: latest })
           : Promise.resolve([]),
       ]);
 
@@ -91,6 +122,32 @@ export function useRecentActivity(limit = 12) {
           action: args.tokenId !== undefined ? `${action} #${args.tokenId}` : action,
           account: args.owner,
           amount: args.amount ?? args.addedAmount,
+        });
+      }
+
+      for (const log of registryLogs) {
+        const action = REGISTRY_EVENTS[log.eventName];
+        if (!action) continue;
+        const args = log.args as { issuer?: string };
+        items.push({
+          key: `${log.transactionHash}-${log.logIndex}`,
+          blockNumber: log.blockNumber ?? 0n,
+          txHash: log.transactionHash ?? '',
+          action,
+          account: args.issuer,
+        });
+      }
+      for (const log of engineLogs) {
+        const action = ENGINE_EVENTS[log.eventName];
+        if (!action) continue;
+        const args = log.args as { requester?: string; verified?: boolean; fee?: bigint };
+        items.push({
+          key: `${log.transactionHash}-${log.logIndex}`,
+          blockNumber: log.blockNumber ?? 0n,
+          txHash: log.transactionHash ?? '',
+          action: args.verified === undefined ? action : `${action}: ${args.verified ? 'verified' : 'not verified'}`,
+          account: args.requester,
+          amount: args.fee,
         });
       }
 
