@@ -1,108 +1,100 @@
 'use client';
 
+import type { NotaRecord, ResourceRecord } from '@notareum/sdk';
+import { NotaStatus } from '@notareum/sdk';
+import ControlProofBadge from './nota/ControlProofBadge';
 import StatusBadge from './StatusBadge';
-
-const TYPE_ICON: Record<number, string> = {
-  0: '👤', // ADDRESS
-  1: '📜', // TRANSACTION
-  2: '📦', // CONTRACT
-  3: '🧬', // IPFS
-  4: '🎨', // NFT
-  5: '🗂️', // METADATA
-};
-
-const TYPE_LABEL: Record<number, string> = {
-  0: 'Address',
-  1: 'Transaction',
-  2: 'Contract',
-  3: 'IPFS',
-  4: 'NFT',
-  5: 'Metadata',
-};
-
-const CHAIN_LABEL: Record<string, string> = {
-  '1': 'Ethereum',
-  '137': 'Polygon',
-  '10': 'Optimism',
-  '42161': 'Arbitrum',
-  '8453': 'Base',
-  '11155111': 'Sepolia',
-};
+import { formatDateTime, truncateMiddle } from '@/lib/format';
+import { LEVEL_LABEL, ZERO_HASH, chainLabel, resourceTypeLabel } from '@/lib/resources';
 
 interface ResourceCardProps {
-  resourceId: string;
-  resourceType: number;
-  chainId: bigint | number;
-  identifier: string;
+  /** The registry's record of the minted .nota file. */
+  record: NotaRecord;
+  /** The resource the file describes, when the registry returned it. */
+  resource: ResourceRecord | null;
+  /** Display name from the file's content, when it is known (the record does not store it). */
+  name?: string;
+  /** Alias from the file's content, when it is known. */
   alias?: string;
-  verificationStatus: number;
-  owner?: string;
-  onClick?: () => void;
+  /** Chain name from the file's content, for chains without an EIP-155 ID. */
+  chainName?: string;
+  /** True when this file is the one that speaks for its resource. */
+  canonical?: boolean;
+  /** The chain's current time in seconds, to tell whether the file has expired. */
+  now?: bigint | number;
+  /** Buttons or links shown under the record. */
+  actions?: React.ReactNode;
 }
 
-function truncate(s: string, head = 10, tail = 6) {
-  if (s.length <= head + tail + 3) return s;
-  return `${s.slice(0, head)}…${s.slice(-tail)}`;
-}
+/** One minted .nota file as the registry records it. */
+export default function ResourceCard({ record, resource, name, alias, chainName, canonical, now, actions }: ResourceCardProps) {
+  const expired = record.expiresAt !== 0 && now !== undefined && Number(now) > record.expiresAt;
+  const typeLabel = resource ? resourceTypeLabel(resource.typeName ?? resource.resourceType) : 'Resource';
+  const chain = resource ? chainLabel(resource.chainId, chainName) : '';
+  const title = alias || name || (resource ? truncateMiddle(resource.identifier, 14, 10) : truncateMiddle(record.notaId, 12, 8));
+  const verified = record.status === NotaStatus.VERIFIED;
 
-export default function ResourceCard({
-  resourceId,
-  resourceType,
-  chainId,
-  identifier,
-  alias,
-  verificationStatus,
-  owner,
-  onClick,
-}: ResourceCardProps) {
-  const chainKey = String(chainId);
-  const chainLabel = CHAIN_LABEL[chainKey] ?? `Chain ${chainKey}`;
-  const typeLabel = TYPE_LABEL[resourceType] ?? `Type ${resourceType}`;
-  const typeIcon = TYPE_ICON[resourceType] ?? '🔖';
+  const rows: Array<[string, string]> = [];
+  if (resource) rows.push(['identifier', resource.identifier]);
+  rows.push(['notaId', record.notaId], ['resourceId', record.resourceId], ['issuer', record.issuer]);
+  rows.push(['minted', formatDateTime(record.mintedAt)]);
+  if (record.expiresAt !== 0) rows.push([expired ? 'expired' : 'expires', formatDateTime(record.expiresAt)]);
+  if (record.supersedes !== ZERO_HASH) rows.push(['replaces', record.supersedes]);
+  if (record.supersededBy !== ZERO_HASH) rows.push(['replaced by', record.supersededBy]);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="card w-full text-left p-5 transition-all hover:-translate-y-0.5"
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
-    >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="w-10 h-10 rounded-lg flex items-center justify-center text-lg flex-shrink-0"
-            style={{ background: 'var(--brand-fog)' }}
-          >
-            {typeIcon}
+    <div className="card w-full text-left p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <div className="font-semibold text-sm break-words" style={{ color: 'var(--text)' }}>
+            {title}
           </div>
-          <div className="min-w-0">
-            <div className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>
-              {alias || truncate(identifier, 12, 8)}
-            </div>
-            <div className="flex items-center gap-2 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-              <span>{typeLabel}</span>
-              <span>·</span>
-              <span>{chainLabel}</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-x-2 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <span>{typeLabel}</span>
+            {chain && (
+              <>
+                <span>·</span>
+                <span>{chain}</span>
+              </>
+            )}
+            {verified && (
+              <>
+                <span>·</span>
+                <span>{LEVEL_LABEL[record.level] ?? 'Basic'} level</span>
+              </>
+            )}
           </div>
         </div>
-        <StatusBadge status={verificationStatus} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ControlProofBadge value={record.controlProof} />
+          <StatusBadge status={record.status} expired={expired} />
+        </div>
       </div>
 
       <div className="pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
-        <div className="flex flex-col gap-1 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-          <div className="flex items-center gap-2">
-            <span className="opacity-60">id</span>
-            <span className="truncate">{truncate(resourceId, 14, 10)}</span>
-          </div>
-          {owner && (
-            <div className="flex items-center gap-2">
-              <span className="opacity-60">owner</span>
-              <span className="truncate">{truncate(owner, 10, 6)}</span>
+        <div className="flex flex-col gap-1.5 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-baseline gap-3">
+              <span className="opacity-60 w-24 flex-shrink-0">{label}</span>
+              <span className="min-w-0 break-all">{value}</span>
             </div>
-          )}
+          ))}
         </div>
       </div>
-    </button>
+
+      {canonical !== undefined && (
+        <p className="text-xs mt-3" style={{ color: 'var(--text-muted)' }}>
+          {canonical
+            ? 'This is the canonical file for its resource: the one validators verified.'
+            : verified
+              ? 'This file is verified but is not the canonical file for its resource.'
+              : record.controlProof === 'self'
+                ? 'Registered by the account that controls this address. Not socially verified.'
+                : 'Registered, not socially verified. Anyone can mint a file about a resource, so this one does not speak for it.'}
+        </p>
+      )}
+
+      {actions && <div className="flex flex-wrap gap-2 mt-4">{actions}</div>}
+    </div>
   );
 }
