@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import ConnectButton from '@/components/ConnectButton';
 import Image from 'next/image';
+import { CHAIN_LABEL } from '@/lib/contracts';
 import { useAccount } from 'wagmi';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
@@ -81,7 +82,7 @@ export default function EntryPage() {
             <div className="animate-fade-up order-2 lg:order-1">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono mb-6" style={{ background: 'var(--brand-fog)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)' }}>
                 <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--brand)' }} />
-                Sepolia Testnet
+                {CHAIN_LABEL}
               </div>
 
               <h1

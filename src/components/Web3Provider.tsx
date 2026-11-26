@@ -1,17 +1,17 @@
 'use client';
 
 import { WagmiProvider, createConfig, http } from 'wagmi';
-import { sepolia } from 'wagmi/chains';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConnectKitProvider, getDefaultConfig } from 'connectkit';
 import { useTheme } from 'next-themes';
 import { useState, useEffect } from 'react';
+import { CHAIN, RPC_URL } from '@/lib/contracts';
 
 const config = createConfig(
   getDefaultConfig({
-    chains: [sepolia],
+    chains: [CHAIN],
     transports: {
-      [sepolia.id]: http(),
+      [CHAIN.id]: http(RPC_URL),
     },
     walletConnectProjectId: process.env.NEXT_PUBLIC_WC_PROJECT_ID || '',
     appName: 'Notareum',
@@ -36,6 +36,7 @@ export function Web3Provider({ children }: { children: React.ReactNode }) {
           mode={mounted ? (resolvedTheme === 'dark' ? 'dark' : 'light') : 'auto'}
           options={{
             enforceSupportedChains: false,
+            initialChainId: CHAIN.id,
           }}
         >
           {children}
