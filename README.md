@@ -37,7 +37,8 @@ The Notareum dApp is the primary interface for interacting with the Notareum Pro
 | `/registry/my-resources` | The files the connected wallet has minted, with their current status |
 | `/nota` | Create a .nota file (the same mint flow), including from an imported v1.0 draft |
 | `/nota/import` | Open a .nota file and show what the registry says about it; import a v1.0 JSON document as a draft |
-| `/verification`, `/verification/attest` | Request social verification of a file by notaId; attest as a validator |
+| `/verification` | Request social verification of a file by notaId |
+| `/verification/attest` | The validator queue: every open request with its file, the protocol's six checks, and approve or reject |
 | `/verification/disputes` | File a dispute against a validator |
 | `/staking`, `/staking/position` | Stake and unstake NOTA, unbonding, rewards |
 | `/governance`, `/governance/locks` | Lock NOTA for veNOTA and manage locks |
@@ -51,6 +52,7 @@ In v1.1 a `.nota` file is a binary container that exists only once its content h
 - **Registered is not verified.** A minted file has passed the Conformance Gate. Only a file that validators attested to is shown as socially verified.
 - **An imported file is never taken at its word.** `/nota/import` reads the container strictly, recomputes its identifiers, checks the signature, refuses a file minted on any registry but the configured one, and then asks the registry for the record. It shows one of: invalid, not confirmed, registered, socially verified, or a warning (disputed, revoked, superseded, expired).
 - **A v1.0 JSON document is a draft.** Whatever it says about being verified is dropped. It can be loaded into the mint form and minted by the connected wallet.
+- **A validator attests to a file they have read.** `/verification/attest` lists the open requests from the engine's own state (requests have sequential IDs, so no event logs or indexer are needed), rebuilds each file from its `NotaMinted` event, and lays out the six checks of the verification spec. The mechanical ones (strict parse, recomputed IDs, signature, EIP-55 checksum, on-chain control proof) are marked as done; existence, identity and safety stay the validator's call. `/verification/attest/#<notaId>` opens one file directly.
 
 The dispute page still files disputes by resource ID, which is what the deployed `NotareumSlashingManager` takes.
 
@@ -93,7 +95,7 @@ src/
 │   ├── ResourceCard.tsx        # A minted file's registry record
 │   ├── nota/                   # Mint form, file reader, legacy draft view
 │   ├── registry/               # Registry search
-│   ├── verification/           # Request and attest forms
+│   ├── verification/           # Request form, validator queue and review panel
 │   └── PageHeader.tsx          # Page title component
 ├── hooks/                      # Contract reads, transactions, registry lookups, airdrop data
 ├── lib/
