@@ -7,9 +7,7 @@ import { lookupNota, type RegistryLookup } from './useRegistryLookup';
 import { useWallet } from './useWallet';
 import { STATUS_LABEL, isAlias, isBytes32 } from '@/lib/resources';
 import { describeSdkError } from '@/lib/sdkErrors';
-
-/** Attestations a request needs before it resolves, by level (constants of NotareumVerificationEngine). */
-export const QUORUM: Record<number, number> = { 0: 3, 1: 7, 2: 15 };
+import { quorumFor } from '@/lib/verification';
 
 export interface OpenRequest {
   requestId: bigint;
@@ -44,7 +42,7 @@ async function loadTarget(query: string, account?: string): Promise<Verification
       level,
       approvals: counts.approvals,
       rejections: counts.rejections,
-      quorum: QUORUM[level] ?? QUORUM[0],
+      quorum: quorumFor(level),
     };
   }
 
