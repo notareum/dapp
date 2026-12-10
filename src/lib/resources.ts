@@ -5,6 +5,7 @@
 
 import { NotaStatus } from '@notareum/sdk';
 import { getAddress } from 'viem';
+import { arbitrum, base, mainnet, optimism, polygon, sepolia } from 'viem/chains';
 import { CHAIN_KEY } from './contracts';
 
 export interface ResourceTypeOption {
@@ -67,6 +68,28 @@ export function chainLabel(chainId: bigint | number, chainName?: string): string
   if (id === 0) return chainName ? chainName.charAt(0).toUpperCase() + chainName.slice(1) : 'Non-EVM chain';
   const known = RESOURCE_CHAINS.find((c) => c.chainId === id) ?? (id === 31337 ? { label: 'Localhost (Hardhat)' } : undefined);
   return known?.label ?? `Chain ${id}`;
+}
+
+const EXPLORERS: Record<number, string> = Object.fromEntries(
+  [mainnet, sepolia, polygon, optimism, arbitrum, base].map((c) => [c.id, c.blockExplorers.default.url]),
+);
+
+/**
+ * The block explorer page of a resource on a chain this app knows, so that a
+ * reviewer can look at the thing itself. The link is built here, and only from
+ * an identifier with the exact shape of an address or a hash: nothing an
+ * issuer wrote is ever used as a URL.
+ */
+export function resourceExplorerUrl(type: string, chainId: bigint | number, identifier: string): string | undefined {
+  const explorer = EXPLORERS[Number(chainId)];
+  if (!explorer) return undefined;
+  if ((type === 'address' || type === 'contract') && /^0x[0-9a-fA-F]{40}$/.test(identifier)) {
+    return `${explorer}/address/${identifier}`;
+  }
+  if (type === 'transaction' && /^0x[0-9a-fA-F]{64}$/.test(identifier)) return `${explorer}/tx/${identifier}`;
+  const nft = type === 'nft' ? /^(0x[0-9a-fA-F]{40})\/(\d{1,78})$/.exec(identifier) : null;
+  if (nft) return `${explorer}/token/${nft[1]}?a=${nft[2]}`;
+  return undefined;
 }
 
 /** Status names of `NotareumNotaRegistry.NotaStatus`, as shown on screen. */
