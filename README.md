@@ -1,20 +1,38 @@
-<div align="center">
+<p align="center">
+  <a href="https://notareum.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_light.png" />
+      <img src="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_light.png" alt="Notareum" width="320" />
+    </picture>
+  </a>
+</p>
 
-# Notareum dApp
+<h1 align="center">Notareum dApp</h1>
 
-**The Trust Layer for Web3**
+<p align="center">
+  The reference application for the Notareum Protocol.<br />
+  Mint and check <code>.nota</code> files, request verification, stake NOTA, and take part in governance.
+</p>
 
-Mint and check .nota files, stake NOTA, and participate in the verification network.
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/Next.js-14-black?logo=next.js" alt="Next.js 14" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 3" />
+  <img src="https://img.shields.io/badge/wagmi-viem-black" alt="wagmi and viem" />
+  <a href="https://github.com/notareum/protocol/tree/main/v1.1"><img src="https://img.shields.io/badge/protocol-v1.1%20draft-blue" alt="Protocol v1.1 (draft)" /></a>
+</p>
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![wagmi](https://img.shields.io/badge/wagmi-Web3-black)](https://wagmi.sh/)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+<p align="center">
+  <a href="https://app.notareum.com">Live app</a> ·
+  <a href="https://notareum.com">Website</a> ·
+  <a href="https://docs.notareum.com">Docs</a> ·
+  <a href="https://github.com/notareum/protocol">Protocol spec</a> ·
+  <a href="https://github.com/notareum/notareum-ts-sdk">TypeScript SDK</a>
+</p>
 
-[Live App](https://app.notareum.com) · [Website](https://notareum.com) · [Protocol Spec](https://github.com/notareum/protocol)
-
-</div>
+---
 
 ## Overview
 
@@ -107,7 +125,7 @@ src/
 │   └── format.ts               # Token amount formatting
 scripts/
 └── local-chain-setup.mjs       # Grants the engine its role on a local Hardhat node
-└── public/                     # Logos, favicons, assets
+public/                         # Logos, favicons, assets
 ```
 
 ## Getting Started
@@ -205,17 +223,26 @@ Set `AIRDROP_SIWE_DOMAIN`, `AIRDROP_SIWE_URI` and `CORS_ALLOWED_ORIGINS` in `bac
 | `npm run start` | Serve production build |
 | `npm run lint` | ESLint |
 
+## Deployment
+
+The app is a static export (`output: 'export'` in `next.config.js`): `npm run build` writes a self-contained site to `out/` that any static host can serve.
+
+A push to the `prod/deploy` branch runs [`.github/workflows/deploy-prod.yml`](.github/workflows/deploy-prod.yml), which builds the site with the `NEXT_PUBLIC_*` values from the repository's Actions variables and uploads `out/` over FTP. The workflow needs the `FTP_SERVER`, `FTP_USERNAME`, and `FTP_PASSWORD` secrets and the `FTP_SERVER_DIR` variable.
+
 ## Network
 
 Targets **Ethereum Sepolia** by default, or a local Hardhat node with `NEXT_PUBLIC_CHAIN=localhost`. Contract addresses come from the environment (see `.env.example`); none are deployed on a public network yet.
 
 ## Contributing
 
-1. Branch from `main`
-2. Follow [Conventional Commits](https://www.conventionalcommits.org/)
-3. One logical change per commit
-4. Run `npm run lint` before opening a PR
+Issues and pull requests are welcome.
+
+1. Branch from `main`.
+2. Follow [Conventional Commits](https://www.conventionalcommits.org/), one logical change per commit.
+3. Run `npm run lint` before opening a pull request.
+
+A change to how the protocol behaves belongs in the [protocol](https://github.com/notareum/protocol), [contracts](https://github.com/notareum/contracts), or [SDK](https://github.com/notareum/notareum-ts-sdk) repository first. To report a vulnerability, email **security@notareum.com** instead of opening an issue.
 
 ## License
 
-[MIT](LICENSE)
+Released under the MIT License. © Notareum Labs
