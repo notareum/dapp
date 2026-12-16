@@ -11,20 +11,22 @@ import {
   type NotaDraft,
   type PreflightResult,
 } from '@notareum/sdk';
-import { useSignTypedData } from 'wagmi';
+import { useConfig, useSignTypedData } from 'wagmi';
 import Notice, { type NoticeMessage } from '@/components/Notice';
 import TxNotice from '@/components/TxNotice';
 import ControlProofBadge from '@/components/nota/ControlProofBadge';
 import DetailRow from '@/components/nota/DetailRow';
 import { notareum } from '@/hooks/useNotareum';
+import { useNetworkLabel } from '@/hooks/useNetwork';
 import { ensureAllowance, useNotaToken } from '@/hooks/useNotaToken';
 import { useTx } from '@/hooks/useTx';
 import { useWallet } from '@/hooks/useWallet';
-import { CHAIN, CONTRACTS, MINT_CONFIRMATIONS } from '@/lib/contracts';
+import { CONTRACTS, MINT_CONFIRMATIONS } from '@/lib/contracts';
 import { formatDate, formatTokenExact, truncateMiddle } from '@/lib/format';
 import { saveNotaFile, takeDraft } from '@/lib/notaFile';
 import { RESOURCE_CHAINS, RESOURCE_TYPES, ZERO_HASH, chainLabel, normalizeIdentifier, resourceTypeLabel } from '@/lib/resources';
 import { describeSdkError } from '@/lib/sdkErrors';
+import { ensureWalletNetwork } from '@/lib/walletNetwork';
 
 interface Prepared {
   draft: NotaDraft;
@@ -54,6 +56,8 @@ export default function MintNotaForm({ heading = 'Mint a .nota file' }: { headin
   const { address } = useWallet();
   const token = useNotaToken(CONTRACTS.notaRegistry);
   const tx = useTx();
+  const config = useConfig();
+  const network = useNetworkLabel();
   const { signTypedDataAsync } = useSignTypedData();
 
   const [typeKey, setTypeKey] = useState<string>('address');
@@ -232,6 +236,8 @@ export default function MintNotaForm({ heading = 'Mint a .nota file' }: { headin
         }
       }
 
+      setStep(`Switch your wallet to ${network} if it asks.`);
+      await ensureWalletNetwork(config);
       setStep('Sign the content in your wallet. Your wallet shows each field you are signing.');
       const typed = await ntm.nota.typedData(draft);
       const raw = await signTypedDataAsync({
@@ -439,7 +445,7 @@ export default function MintNotaForm({ heading = 'Mint a .nota file' }: { headin
         </h2>
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
           Describe the resource. The content is checked against the registry&apos;s rules before you sign anything, and
-          the file exists once the mint confirms on {CHAIN.name}.
+          the file exists once the mint confirms on {network}.
         </p>
       </div>
 

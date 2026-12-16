@@ -6,6 +6,7 @@ import { simulateContract, waitForTransactionReceipt } from 'wagmi/actions';
 import type { Abi, Address, Hash, TransactionReceipt } from 'viem';
 import { CHAIN } from '@/lib/contracts';
 import { describeError } from '@/lib/txErrors';
+import { ensureWalletNetwork } from '@/lib/walletNetwork';
 
 export type TxPhase = 'idle' | 'wallet' | 'confirming' | 'confirmed' | 'failed';
 
@@ -39,7 +40,7 @@ export interface UseTx extends TxState {
 
 /**
  * One transaction at a time: simulate (so reverts are decoded before the wallet
- * opens), write, then wait for the receipt.
+ * opens), move the wallet to the selected network, write, then wait for the receipt.
  */
 export function useTx(onConfirmed?: (receipt: TransactionReceipt) => void): UseTx {
   const config = useConfig();
@@ -65,6 +66,7 @@ export function useTx(onConfirmed?: (receipt: TransactionReceipt) => void): UseT
           account: address,
           chainId: CHAIN.id,
         });
+        await ensureWalletNetwork(config);
         const hash = await writeContractAsync(request);
         setState({ phase: 'confirming', label, hash });
         const receipt = await waitForTransactionReceipt(config, { hash, chainId: CHAIN.id });
