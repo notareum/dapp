@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 
 import ConnectButton from '@/components/ConnectButton';
 import DevWalletButton from '@/components/DevWalletButton';
+import NetworkSwitcher from '@/components/NetworkSwitcher';
 import Image from 'next/image';
 import { api, isApiConfigured } from '@/lib/airdrop/api';
 import { captureReferralFromUrl, storedReferralCode, takeDestination } from '@/lib/airdrop/session';
 import { formatCount } from '@/lib/airdrop/text';
-import { CHAIN_LABEL } from '@/lib/contracts';
 import { useAccount } from 'wagmi';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -101,9 +101,8 @@ export default function EntryPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
             {/* Left: brand messaging */}
             <div className="animate-fade-up order-2 lg:order-1">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono mb-6" style={{ background: 'var(--brand-fog)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)' }}>
-                <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--brand)' }} />
-                {CHAIN_LABEL}
+              <div className="mb-6">
+                <NetworkSwitcher />
               </div>
 
               <h1

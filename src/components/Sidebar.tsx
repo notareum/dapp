@@ -8,6 +8,7 @@ import { useTheme } from 'next-themes';
 import { useDisconnect } from 'wagmi';
 import { useWallet } from '@/hooks/useWallet';
 import ConnectButton from './ConnectButton';
+import NetworkSwitcher from './NetworkSwitcher';
 
 interface SubItem {
   href: string;
@@ -381,8 +382,9 @@ export default function Sidebar() {
           </ul>
         </nav>
 
-        {/* Footer: theme toggle + wallet */}
+        {/* Footer: network, theme toggle + wallet */}
         <div className="flex-shrink-0 p-3 space-y-2" style={{ borderTop: '1px solid var(--border)' }}>
+          <NetworkSwitcher variant="sidebar" collapsed={collapsed} />
           {mounted && (
             <button
               type="button"
