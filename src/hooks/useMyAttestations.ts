@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useConfig } from 'wagmi';
 import { getPublicClient } from 'wagmi/actions';
 import { useWallet } from './useWallet';
-import { CHAIN, CONTRACTS, DEPLOY_BLOCK, isDeployed } from '@/lib/contracts';
+import { CHAIN, CONTRACTS, isDeployed } from '@/lib/contracts';
+import { scanLogs } from '@/lib/logs';
 
 export interface MyAttestations {
   /** The connected wallet's votes, by request ID: `true` for an approval, `false` for a rejection. */
@@ -14,9 +15,6 @@ export interface MyAttestations {
   partial: boolean;
 }
 
-/** Fallback search depth when the RPC endpoint refuses the full range. */
-const WINDOW_BLOCKS = 5000n;
-
 const NONE: MyAttestations = { votes: {}, partial: false };
 
 /**
@@ -24,9 +22,9 @@ const NONE: MyAttestations = { votes: {}, partial: false };
  *
  * The engine does not expose whether an account has voted on a request, but
  * `AttestationSubmitted` indexes the validator, so the votes are read from the
- * node's logs. An endpoint that refuses the full range is asked for recent
- * blocks instead and the result is marked partial. The engine itself still
- * refuses a second vote, whatever this list says.
+ * node's logs, and the result is marked partial when the RPC endpoint does not
+ * serve all of them. The engine itself still refuses a second vote, whatever
+ * this list says.
  */
 export function useMyAttestations() {
   const config = useConfig();
@@ -40,26 +38,16 @@ export function useMyAttestations() {
     queryFn: async () => {
       const client = getPublicClient(config, { chainId: CHAIN.id });
       if (!client || !address) return NONE;
-      const read = (fromBlock: bigint, toBlock?: bigint) =>
+      const { items: logs, partial } = await scanLogs(await client.getBlockNumber(), (fromBlock, toBlock) =>
         client.getContractEvents({
           address: CONTRACTS.verificationEngine,
           abi: NotareumVerificationEngineABI,
           eventName: 'AttestationSubmitted',
           args: { validator: address },
           fromBlock,
-          toBlock: toBlock ?? 'latest',
-        });
-
-      let logs: Awaited<ReturnType<typeof read>>;
-      let partial = false;
-      try {
-        logs = await read(DEPLOY_BLOCK);
-      } catch {
-        const latest = await client.getBlockNumber();
-        const fromBlock = latest > WINDOW_BLOCKS ? latest - WINDOW_BLOCKS : 0n;
-        logs = await read(fromBlock, latest);
-        partial = fromBlock > DEPLOY_BLOCK;
-      }
+          toBlock,
+        }),
+      );
 
       const votes: Record<string, boolean> = {};
       for (const log of logs) {

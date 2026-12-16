@@ -13,7 +13,8 @@ import TierBadge from '@/components/TierBadge';
 import TxNotice from '@/components/TxNotice';
 import { ensureAllowance, useNotaToken } from '@/hooks/useNotaToken';
 import { useTx } from '@/hooks/useTx';
-import { CHAIN, CONTRACTS, DEPLOY_BLOCK, isDeployed } from '@/lib/contracts';
+import { CHAIN, CONTRACTS, isDeployed } from '@/lib/contracts';
+import { scanLogs } from '@/lib/logs';
 import { formatDateTime, formatTokenExact, truncateMiddle } from '@/lib/format';
 import { isBytes32 } from '@/lib/resources';
 import { MIN_STAKE, ONE_NOTA } from '@/lib/staking';
@@ -79,40 +80,42 @@ export default function DisputesPage() {
   });
 
   // Disputes this wallet filed, found through the DisputeReported event.
-  const mine = useQuery<DisputeRow[]>({
+  const mine = useQuery<{ rows: DisputeRow[]; partial: boolean }>({
     queryKey: ['disputes', CHAIN.id, CONTRACTS.slashingManager, address ?? null],
     enabled: deployed && !!address,
     retry: false,
     queryFn: async () => {
       const client = getPublicClient(config, { chainId: CHAIN.id });
-      if (!client || !address) return [];
-      const logs = await client.getContractEvents({
-        address: CONTRACTS.slashingManager,
-        abi: NotareumSlashingManagerABI,
-        eventName: 'DisputeReported',
-        args: { reporter: address },
-        fromBlock: DEPLOY_BLOCK,
-        toBlock: 'latest',
-      });
+      if (!client || !address) return { rows: [], partial: false };
+      const { items: logs, partial } = await scanLogs(await client.getBlockNumber(), (fromBlock, toBlock) =>
+        client.getContractEvents({
+          address: CONTRACTS.slashingManager,
+          abi: NotareumSlashingManagerABI,
+          eventName: 'DisputeReported',
+          args: { reporter: address },
+          fromBlock,
+          toBlock,
+        }),
+      );
       const ids = logs.map((l) => l.args.disputeId).filter((id): id is bigint => id !== undefined);
-      if (ids.length === 0) return [];
+      if (ids.length === 0) return { rows: [], partial };
+      ids.sort((a, b) => (a === b ? 0 : a > b ? -1 : 1));
       const disputes = await readContracts(config, {
         allowFailure: false,
         contracts: ids.map((id) => ({ ...slashing, functionName: 'getDispute' as const, args: [id] as const })),
       });
-      return ids
-        .map((id, i) => {
-          const d = disputes[i];
-          return {
-            id,
-            validator: d.validator,
-            resourceId: d.resourceId,
-            bondAmount: d.bondAmount,
-            status: Number(d.status),
-            createdAt: d.createdAt,
-          };
-        })
-        .reverse();
+      const rows = ids.map((id, i) => {
+        const d = disputes[i];
+        return {
+          id,
+          validator: d.validator,
+          resourceId: d.resourceId,
+          bondAmount: d.bondAmount,
+          status: Number(d.status),
+          createdAt: d.createdAt,
+        };
+      });
+      return { rows, partial };
     },
   });
 
@@ -342,13 +345,15 @@ export default function DisputesPage() {
             Dispute history could not be loaded from this RPC endpoint, which may limit how far back event logs can be
             read. Disputes you file still appear on-chain.
           </p>
-        ) : !mine.data || mine.data.length === 0 ? (
+        ) : !mine.data || mine.data.rows.length === 0 ? (
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            No disputes filed from this wallet.
+            {mine.data?.partial
+              ? 'No disputes filed from this wallet in the history this RPC endpoint serves, which is incomplete.'
+              : 'No disputes filed from this wallet.'}
           </p>
         ) : (
           <div className="space-y-3">
-            {mine.data.map((d) => {
+            {mine.data.rows.map((d) => {
               const status = STATUS[d.status] ?? STATUS[0];
               return (
                 <div key={d.id.toString()} className="rounded-xl p-4" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>

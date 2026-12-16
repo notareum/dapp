@@ -9,7 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useConfig } from 'wagmi';
 import { getPublicClient } from 'wagmi/actions';
-import { CHAIN, CONTRACTS, DEPLOY_BLOCK, isDeployed } from '@/lib/contracts';
+import { CHAIN, CONTRACTS, DEPLOY_BLOCK, LOG_RANGE, isDeployed } from '@/lib/contracts';
 
 export interface ActivityItem {
   key: string;
@@ -23,8 +23,9 @@ export interface ActivityItem {
   amount?: bigint;
 }
 
-/** How far back to read logs. Public RPC endpoints reject wide ranges. */
-const WINDOW_BLOCKS = 5000n;
+/** How far back to read logs: one request per contract, so the endpoint's own limit up to this many blocks. */
+const MAX_WINDOW = 50_000n;
+export const ACTIVITY_WINDOW = LOG_RANGE < MAX_WINDOW ? LOG_RANGE : MAX_WINDOW;
 
 const STAKING_EVENTS: Record<string, string> = {
   Staked: 'Staked',
@@ -79,7 +80,7 @@ export function useRecentActivity(limit = 12) {
       const client = getPublicClient(config, { chainId: CHAIN.id });
       if (!client) return [];
       const latest = await client.getBlockNumber();
-      const windowStart = latest > WINDOW_BLOCKS ? latest - WINDOW_BLOCKS : 0n;
+      const windowStart = latest > ACTIVITY_WINDOW ? latest - ACTIVITY_WINDOW + 1n : 0n;
       const fromBlock = windowStart > DEPLOY_BLOCK ? windowStart : DEPLOY_BLOCK;
 
       const [stakingLogs, veLogs, registryLogs, engineLogs] = await Promise.all([

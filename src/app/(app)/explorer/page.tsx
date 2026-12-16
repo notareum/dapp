@@ -6,15 +6,17 @@ import { useReadContracts } from 'wagmi';
 import PageHeader from '@/components/PageHeader';
 import ResourceCard from '@/components/ResourceCard';
 import StatTile from '@/components/StatTile';
-import { useRecentActivity } from '@/hooks/useRecentActivity';
+import { useNetworkLabel } from '@/hooks/useNetwork';
+import { ACTIVITY_WINDOW, useRecentActivity } from '@/hooks/useRecentActivity';
 import { useRegistryLookup } from '@/hooks/useRegistryLookup';
-import { CHAIN, CHAIN_LABEL, CONTRACTS, isDeployed, txUrl } from '@/lib/contracts';
+import { CHAIN, CONTRACTS, isDeployed, txUrl } from '@/lib/contracts';
 import { formatTokenAmount, truncateMiddle } from '@/lib/format';
 
 const token = { address: CONTRACTS.notaToken, abi: NotareumNOTATokenABI, chainId: CHAIN.id } as const;
 const veNota = { address: CONTRACTS.veNota, abi: NotareumVeNOTAABI, chainId: CHAIN.id } as const;
 
 export default function ExplorerPage() {
+  const network = useNetworkLabel();
   const { lookup, result, busy, error } = useRegistryLookup();
   const [query, setQuery] = useState('');
 
@@ -48,7 +50,7 @@ export default function ExplorerPage() {
   const votingPower = value(4, veDeployed);
 
   const show = (v: bigint | undefined) => (v === undefined ? '—' : formatTokenAmount(v));
-  const unavailable = `Not deployed on ${CHAIN_LABEL}`;
+  const unavailable = `Not deployed on ${network}`;
 
   return (
     <div>
@@ -98,7 +100,7 @@ export default function ExplorerPage() {
         </form>
       ) : (
         <div className="glass-panel p-5 mb-6 text-sm" style={{ color: 'var(--text-muted)' }}>
-          Registry search is unavailable: the registry is not deployed on {CHAIN_LABEL} yet.
+          Registry search is unavailable: the registry is not deployed on {network} yet.
         </div>
       )}
 
@@ -155,7 +157,7 @@ export default function ExplorerPage() {
         </h2>
         {!(isDeployed(CONTRACTS.validatorStaking) || isDeployed(CONTRACTS.veNota) || registryDeployed) ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-            Nothing to show: the protocol contracts are not deployed on {CHAIN_LABEL} yet.
+            Nothing to show: the protocol contracts are not deployed on {network} yet.
           </div>
         ) : activity.isLoading ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -167,7 +169,7 @@ export default function ExplorerPage() {
           </div>
         ) : !activity.data || activity.data.length === 0 ? (
           <div className="glass-panel p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-            No registry, verification, staking or governance events in the last 5,000 blocks.
+            No registry, verification, staking or governance events in the last {ACTIVITY_WINDOW.toLocaleString('en-US')} blocks.
           </div>
         ) : (
           <div className="glass-panel divide-y" style={{ borderColor: 'var(--card-border)' }}>
