@@ -15,6 +15,7 @@ import {
   UntrustedRegistryError,
 } from '@notareum/sdk';
 import { BaseError } from 'viem';
+import { networkOfRegistry } from './contracts';
 import { describeError, describeRevert } from './txErrors';
 
 /** What each member of the content layer is called on screen. */
@@ -55,6 +56,8 @@ export function describeSdkError(err: unknown, fallback = 'Something went wrong.
     return `The Conformance Gate refused this content (rule ${err.ruleId}): ${err.requirement}.`;
   }
   if (err instanceof UntrustedRegistryError) {
+    const network = networkOfRegistry(err.registry.chainId, err.registry.address);
+    if (network) return `This file was minted on ${network}. Switch the app to that network to check it.`;
     return `This file was minted on a registry this app does not trust (chain ${err.registry.chainId}, ${err.registry.address}). It cannot be confirmed here.`;
   }
   if (err instanceof NotaContainerError) {
@@ -70,6 +73,9 @@ export function describeSdkError(err: unknown, fallback = 'Something went wrong.
     const cause = err.cause instanceof Error ? err.cause.message : '';
     if (/ECONNREFUSED|failed to fetch|NETWORK_ERROR|could not detect network|fetch failed/i.test(cause + err.message)) {
       return 'The network could not be reached. Check the RPC endpoint and try again.';
+    }
+    if (/pruned|history unavailable|block range|range limit|limited to a/i.test(cause + err.message)) {
+      return "This network's RPC endpoint does not have the event logs for that part of the chain, so this could not be read from it.";
     }
     if (/missing revert data|could not decode result data|BAD_DATA/i.test(err.message)) {
       return 'The contract on this network did not answer this call. It may not be a v1.1 deployment.';
