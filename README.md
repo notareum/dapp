@@ -117,7 +117,9 @@ src/
 │   └── PageHeader.tsx          # Page title component
 ├── hooks/                      # Contract reads, transactions, registry lookups, airdrop data
 ├── lib/
-│   ├── contracts.ts            # Network and contract addresses, from the environment
+│   ├── contracts.ts            # Selected network, its contracts and RPC endpoint
+│   ├── deployments.ts          # Contract addresses on the public testnets
+│   ├── logs.ts                 # Event log reads within public RPC limits
 │   ├── resources.ts            # Resource types, chains, status labels
 │   ├── txErrors.ts             # Contract reverts as sentences
 │   ├── sdkErrors.ts            # SDK and .nota reader errors as sentences
@@ -149,16 +151,18 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Connect a wallet on Sepolia testnet.
+Open [http://localhost:3000](http://localhost:3000) and connect a wallet. The app starts on Ethereum Sepolia and can be switched to the other testnets.
 
 ### Environment Variables
 
 Copy `.env.example` to `.env.local`. Every value is a `NEXT_PUBLIC_*` build-time setting, documented in that file:
 
 - `NEXT_PUBLIC_WC_PROJECT_ID`: WalletConnect project ID from [WalletConnect Cloud](https://cloud.walletconnect.com/).
-- `NEXT_PUBLIC_CHAIN`, `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_ADDR_*`: the network and deployed contract addresses. A page whose contract is not set says so instead of calling it.
+- `NEXT_PUBLIC_CHAIN`: the network the app opens on. Default `sepolia`.
+- `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_RPC_URL_<NETWORK>`: RPC endpoints. Public ones are used when these are empty.
+- `NEXT_PUBLIC_ADDR_*`: contract addresses. The testnets need none; a local chain needs them all. Setting any of them replaces the whole built-in set for the network in `NEXT_PUBLIC_CHAIN`, and a page whose contract is then not set says so instead of calling it.
 - `NEXT_PUBLIC_ADDR_CONFORMANCE_GATE`: optional. When unset the dApp asks the registry for its current gate.
-- `NEXT_PUBLIC_MINT_CONFIRMATIONS`: confirmations to wait for before a minted file is offered for download. Default 1.
+- `NEXT_PUBLIC_MINT_CONFIRMATIONS`: confirmations to wait for before a minted file is offered for download. Default 2 on a testnet, 1 on a local chain.
 - `NEXT_PUBLIC_AIRDROP_API_URL`: the airdrop API, including `/api/v1`. Development builds default to `http://localhost:8000/api/v1`; a production build without it shows the airdrop as not open.
 - `NEXT_PUBLIC_DEV_WALLET`: development only. Connects one of Hardhat's public test accounts so flows can be driven without a wallet extension. Never part of a production build.
 
@@ -231,7 +235,20 @@ A push to the `prod/deploy` branch runs [`.github/workflows/deploy-prod.yml`](.g
 
 ## Network
 
-Targets **Ethereum Sepolia** by default, or a local Hardhat node with `NEXT_PUBLIC_CHAIN=localhost`. Contract addresses come from the environment (see `.env.example`); none are deployed on a public network yet.
+The app runs on four public testnets, and visitors pick one in the app:
+
+| Network | Chain ID | `NEXT_PUBLIC_CHAIN` |
+| --- | --- | --- |
+| Ethereum Sepolia | 11155111 | `sepolia` (default) |
+| Polygon Amoy | 80002 | `polygonAmoy` |
+| BNB Smart Chain Testnet | 97 | `bscTestnet` |
+| Base Sepolia | 84532 | `baseSepolia` |
+
+The choice is kept in the browser and applied by reloading, so one page never mixes two networks. Before a signature or a transaction, the app asks the wallet to move to the selected network.
+
+The addresses are in [`src/lib/deployments.ts`](src/lib/deployments.ts), copied from [`deployments/`](https://github.com/notareum/contracts/tree/main/deployments) in the contracts repository. `NEXT_PUBLIC_CHAIN=localhost` targets a local Hardhat node instead and turns the network picker off.
+
+There is no indexer. Lists such as "My files" are read from event logs through the RPC endpoint, and they say so when the endpoint does not serve the whole history. The default endpoint for BNB testnet is missing logs for parts of the chain; set `NEXT_PUBLIC_RPC_URL_BSC_TESTNET` to a provider that keeps them all.
 
 ## Contributing
 
