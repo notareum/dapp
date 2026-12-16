@@ -70,7 +70,7 @@ export function devWallet() {
   return createConnector<DevProvider>((config) => {
     const account = mnemonicToAccount(HARDHAT_TEST_MNEMONIC, { addressIndex: accountIndex() });
     const chain = config.chains[0];
-    const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL || chain.rpcUrls.default.http[0];
+    const rpcUrl = chain.rpcUrls.default.http[0];
     const wallet = createWalletClient({ account, chain, transport: http(rpcUrl) });
 
     const provider: DevProvider = {
