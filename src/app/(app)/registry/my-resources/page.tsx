@@ -6,7 +6,7 @@ import NotDeployed from '@/components/NotDeployed';
 import Notice from '@/components/Notice';
 import PageHeader from '@/components/PageHeader';
 import ResourceCard from '@/components/ResourceCard';
-import { MY_NOTAS_WINDOW_BLOCKS, useMyNotas } from '@/hooks/useMyNotas';
+import { useMyNotas } from '@/hooks/useMyNotas';
 import { useRebuildNota } from '@/hooks/useRebuildNota';
 import { CONTRACTS, isDeployed } from '@/lib/contracts';
 
@@ -49,7 +49,7 @@ export default function MyResourcesPage() {
           </div>
           <p className="text-sm max-w-lg mx-auto leading-relaxed mb-5" style={{ color: 'var(--text-muted)' }}>
             {files.data?.partial
-              ? `This wallet has minted nothing in the last ${MY_NOTAS_WINDOW_BLOCKS.toLocaleString('en-US')} blocks. Older files can be looked up by notaId or alias.`
+              ? 'No files by this wallet in the history this RPC endpoint serves, which is incomplete. Any file can be looked up by notaId or alias.'
               : 'This wallet has not minted a .nota file on this network.'}
           </p>
           <Link href="/registry" className="btn-primary text-sm">
@@ -62,7 +62,7 @@ export default function MyResourcesPage() {
             <Notice
               message={{
                 kind: 'info',
-                text: 'This list may be incomplete: it is read from recent event logs, not from an index. Older files can be looked up by notaId or alias.',
+                text: 'This list may be incomplete: it is read from event logs, and this RPC endpoint does not serve all of them. Any file can be looked up by notaId or alias.',
               }}
             />
           )}

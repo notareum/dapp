@@ -4,7 +4,9 @@ import type { MintedNota, NotaFile, NotaRecord, ResourceRecord } from '@notareum
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { notareum } from './useNotareum';
-import { CHAIN, CONTRACTS, DEPLOY_BLOCK } from '@/lib/contracts';
+import { CHAIN, CONTRACTS } from '@/lib/contracts';
+import type { LogScan } from '@/lib/logs';
+import { listMinted, rebuildFile } from '@/lib/registryLogs';
 import { quorumFor } from '@/lib/verification';
 
 /** The request a review is about, open or resolved. */
@@ -101,9 +103,8 @@ export function useReviewFile(notaId: string) {
     // A minted file's content never changes.
     staleTime: Number.POSITIVE_INFINITY,
     queryFn: async () => {
-      const { registry, nota } = notareum();
-      const bytes = await registry.reconstruct(notaId, { fromBlock: DEPLOY_BLOCK });
-      return { bytes, file: await nota.open(bytes) };
+      const bytes = await rebuildFile(notaId);
+      return { bytes, file: await notareum().nota.open(bytes) };
     },
   });
 }
@@ -111,14 +112,14 @@ export function useReviewFile(notaId: string) {
 /**
  * Every file minted for a resource, newest first: anyone can mint a file about
  * a resource, and a reviewer should know when several issuers have. Read from
- * event logs, so an RPC endpoint with a short log range may not answer.
+ * event logs, so files older than the RPC endpoint serves are missing.
  */
 export function useResourceFiles(resourceId: string | undefined) {
-  return useQuery<MintedNota[]>({
+  return useQuery<LogScan<MintedNota>>({
     queryKey: ['resource-files', CHAIN.id, CONTRACTS.notaRegistry, resourceId],
     enabled: !!resourceId,
     retry: false,
     staleTime: 60_000,
-    queryFn: () => notareum().registry.listMinted({ resourceId, fromBlock: DEPLOY_BLOCK }),
+    queryFn: () => listMinted({ resourceId }),
   });
 }

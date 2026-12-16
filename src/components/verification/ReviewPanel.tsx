@@ -102,8 +102,12 @@ export default function ReviewPanel({ notaId, requestId, votes, isValidator, lef
   const title =
     content?.resource.alias || content?.resource.name || (identifier ? truncateMiddle(identifier, 14, 10) : truncateMiddle(notaId, 12, 8));
 
-  const others = (siblings.data ?? []).filter((m) => m.issuer.toLowerCase() !== record.issuer.toLowerCase());
-  const otherIssuers = siblings.data ? new Set(others.map((m) => m.issuer.toLowerCase())).size : null;
+  const others = (siblings.data?.items ?? []).filter((m) => m.issuer.toLowerCase() !== record.issuer.toLowerCase());
+  // Finding none in part of the history does not mean there are none.
+  const otherIssuers =
+    siblings.data && (others.length > 0 || !siblings.data.partial)
+      ? new Set(others.map((m) => m.issuer.toLowerCase())).size
+      : null;
   const checks = buildReviewChecks({ record, resource, file, otherIssuers });
 
   const open = request !== null && !request.resolved;

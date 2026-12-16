@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import type { NoticeMessage } from '@/components/Notice';
 import { notareum } from './useNotareum';
-import { DEPLOY_BLOCK } from '@/lib/contracts';
 import { saveNotaFile } from '@/lib/notaFile';
+import { rebuildFile } from '@/lib/registryLogs';
 import { describeSdkError } from '@/lib/sdkErrors';
 
 /** Rebuilds a minted file from its NotaMinted event and offers it as a download. */
@@ -16,9 +16,8 @@ export function useRebuildNota() {
     setMessage(null);
     setBusy(true);
     try {
-      const { registry, nota } = notareum();
-      const bytes = await registry.reconstruct(notaId, { fromBlock: DEPLOY_BLOCK });
-      const file = nota.read(bytes);
+      const bytes = await rebuildFile(notaId);
+      const file = notareum().nota.read(bytes);
       saveNotaFile(bytes, file.content.resource.alias || `${notaId.slice(0, 18)}.nota`);
     } catch (err) {
       setMessage({ kind: 'err', text: describeSdkError(err, 'The file could not be rebuilt from the registry.') });
