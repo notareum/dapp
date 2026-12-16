@@ -5,7 +5,7 @@
 
 import { NotaStatus } from '@notareum/sdk';
 import { getAddress } from 'viem';
-import { arbitrum, base, mainnet, optimism, polygon, sepolia } from 'viem/chains';
+import { arbitrum, base, baseSepolia, bsc, bscTestnet, mainnet, optimism, polygon, polygonAmoy, sepolia } from 'viem/chains';
 import { CHAIN_KEY } from './contracts';
 
 export interface ResourceTypeOption {
@@ -41,9 +41,13 @@ const PUBLIC_CHAINS: ResourceChainOption[] = [
   { chainId: 1, chainName: 'ethereum', network: 'mainnet', label: 'Ethereum Mainnet' },
   { chainId: 11155111, chainName: 'ethereum', network: 'testnet', label: 'Sepolia' },
   { chainId: 137, chainName: 'polygon', network: 'mainnet', label: 'Polygon' },
+  { chainId: 80002, chainName: 'polygon', network: 'testnet', label: 'Polygon Amoy' },
+  { chainId: 56, chainName: 'bnb', network: 'mainnet', label: 'BNB Smart Chain' },
+  { chainId: 97, chainName: 'bnb', network: 'testnet', label: 'BNB Testnet' },
   { chainId: 10, chainName: 'optimism', network: 'mainnet', label: 'Optimism' },
   { chainId: 42161, chainName: 'arbitrum', network: 'mainnet', label: 'Arbitrum' },
   { chainId: 8453, chainName: 'base', network: 'mainnet', label: 'Base' },
+  { chainId: 84532, chainName: 'base', network: 'testnet', label: 'Base Sepolia' },
   { chainId: 0, chainName: 'bitcoin', network: 'mainnet', label: 'Bitcoin' },
   { chainId: 0, chainName: 'solana', network: 'mainnet', label: 'Solana' },
 ];
@@ -71,7 +75,10 @@ export function chainLabel(chainId: bigint | number, chainName?: string): string
 }
 
 const EXPLORERS: Record<number, string> = Object.fromEntries(
-  [mainnet, sepolia, polygon, optimism, arbitrum, base].map((c) => [c.id, c.blockExplorers.default.url]),
+  [mainnet, sepolia, polygon, polygonAmoy, bsc, bscTestnet, optimism, arbitrum, base, baseSepolia].map((c) => [
+    c.id,
+    c.blockExplorers.default.url,
+  ]),
 );
 
 /**
