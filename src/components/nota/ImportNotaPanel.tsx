@@ -6,7 +6,7 @@ import type { LegacyImport, NotaFile, NotaStanding } from '@notareum/sdk';
 import LegacyDraftView from '@/components/nota/LegacyDraftView';
 import NotaFileView from '@/components/nota/NotaFileView';
 import { notareum } from '@/hooks/useNotareum';
-import { CHAIN_LABEL } from '@/lib/contracts';
+import { useNetworkLabel } from '@/hooks/useNetwork';
 import { stashDraft } from '@/lib/notaFile';
 import { describeSdkError } from '@/lib/sdkErrors';
 
@@ -24,6 +24,7 @@ type Opened =
  * file any more: it is imported as a draft that can be minted.
  */
 export default function ImportNotaPanel() {
+  const network = useNetworkLabel();
   const router = useRouter();
   const [opened, setOpened] = useState<Opened | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +83,7 @@ export default function ImportNotaPanel() {
         </h2>
         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
           The file is read in your browser and is not uploaded anywhere. It is then checked against the registry on{' '}
-          {CHAIN_LABEL}.
+          {network}.
         </p>
       </div>
 

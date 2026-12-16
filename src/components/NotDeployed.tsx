@@ -1,12 +1,13 @@
 'use client';
 
-import { CHAIN_LABEL } from '@/lib/contracts';
+import { useNetworkLabel } from '@/hooks/useNetwork';
 
 /**
  * Shown in place of an on-chain screen when the contract it needs has no
  * address configured for the selected network.
  */
 export default function NotDeployed({ what }: { what: string }) {
+  const network = useNetworkLabel();
   return (
     <div className="glass-panel p-8 sm:p-10 text-center">
       <div
@@ -23,7 +24,7 @@ export default function NotDeployed({ what }: { what: string }) {
         Not deployed on this network yet
       </div>
       <p className="text-sm max-w-md mx-auto leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-        {what} is not available on {CHAIN_LABEL}: the contracts it uses have no address configured. This screen will
+        {what} is not available on {network}: the contracts it uses have no address configured. This screen will
         work once they are deployed.
       </p>
     </div>

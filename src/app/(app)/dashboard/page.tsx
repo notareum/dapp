@@ -8,7 +8,8 @@ import { useChainNow } from '@/hooks/useChainNow';
 import { useLocks } from '@/hooks/useLocks';
 import { useNotaToken } from '@/hooks/useNotaToken';
 import { useStaking } from '@/hooks/useStaking';
-import { CHAIN, CHAIN_LABEL } from '@/lib/contracts';
+import { useNativeSymbol, useNetworkLabel } from '@/hooks/useNetwork';
+import { CHAIN } from '@/lib/contracts';
 import { formatTokenAmount, truncateMiddle } from '@/lib/format';
 import { dailyRemaining } from '@/lib/staking';
 
@@ -24,6 +25,8 @@ function formatEthBal(value: bigint): string {
 }
 
 export default function DashboardPage() {
+  const network = useNetworkLabel();
+  const nativeSymbol = useNativeSymbol();
   const { address } = useWallet();
   const balance = useBalance({ address, chainId: CHAIN.id });
   const token = useNotaToken();
@@ -70,13 +73,13 @@ export default function DashboardPage() {
                 {truncateMiddle(address)}
               </div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Connected on {CHAIN_LABEL}
+                Connected on {network}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl p-3" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
-              <div className="stat-label mb-1">ETH</div>
+              <div className="stat-label mb-1">{nativeSymbol}</div>
               <div className="text-lg font-bold" style={{ color: 'var(--text)' }}>
                 {balance.data ? formatEthBal(balance.data.value) : '—'}
               </div>
@@ -122,7 +125,7 @@ export default function DashboardPage() {
 
           {anyMissing && (
             <p className="text-xs mb-5" style={{ color: 'var(--text-muted)' }}>
-              A dash means the contract behind that number is not deployed on {CHAIN_LABEL} yet.
+              A dash means the contract behind that number is not deployed on {network} yet.
             </p>
           )}
 
