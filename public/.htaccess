@@ -115,7 +115,9 @@ ErrorDocument 404 /404.html
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
-    Header always set Cross-Origin-Opener-Policy "same-origin"
+    # Popups keep their link to this page: Coinbase Smart Wallet signs in one, and
+    # "same-origin" cuts it off.
+    Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
 
     # Remove server fingerprint where possible
     Header unset X-Powered-By
