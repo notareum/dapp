@@ -1,6 +1,7 @@
 import './globals.css';
 import { Inter } from 'next/font/google';
 import type { Metadata } from 'next';
+import FreshPageData from '@/components/FreshPageData';
 import ThemeProvider from '@/components/ThemeProvider';
 import { Web3Provider } from '@/components/Web3Provider';
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className={`${inter.variable} antialiased`}>
+        <FreshPageData />
         <ThemeProvider>
           <Web3Provider>{children}</Web3Provider>
         </ThemeProvider>
