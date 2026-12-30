@@ -63,6 +63,9 @@ ErrorDocument 404 /404.html
     # HTML — short cache, must revalidate
     ExpiresByType text/html                          "access plus 0 seconds"
 
+    # Page data (index.txt) — belongs to one build, like the HTML
+    ExpiresByType text/plain                         "access plus 0 seconds"
+
     # Data
     ExpiresByType application/json                   "access plus 0 seconds"
     ExpiresByType application/xml                    "access plus 0 seconds"
@@ -102,8 +105,9 @@ ErrorDocument 404 /404.html
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 
-    # Never cache HTML
-    <FilesMatch "\.(?:html)$">
+    # Never cache HTML, or the page data Next.js keeps next to it: after a release an old
+    # copy does not match the new build, and every link click becomes a full page load
+    <FilesMatch "\.(?:html|txt)$">
         Header set Cache-Control "public, max-age=0, must-revalidate"
     </FilesMatch>
 
