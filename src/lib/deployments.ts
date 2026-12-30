@@ -27,7 +27,7 @@ export interface Deployment {
   contracts: DeployedContracts;
 }
 
-/** The deployer had sent the same transactions on these two networks, so the addresses came out the same. */
+/** The deployer had sent the same transactions on these three networks, so the addresses came out the same. */
 const SHARED: DeployedContracts = {
   accessManager: '0x6F04c6f7671cb0f1Ae0EE363deaA65eC12f08b13',
   notaToken: '0xE45cd178eA93E342eEBE146e0233E777c6369479',
@@ -55,21 +55,7 @@ export const DEPLOYMENTS: Record<PublicNetworkKey, Deployment> = {
       feeManager: '0x10a59BA9Bd853d253743655D20D38A365fd80D06',
     },
   },
-  // Still the deployment of 2026-12-15, from before the contracts became upgradeable.
-  polygonAmoy: {
-    startBlock: 55_546_548n,
-    contracts: {
-      accessManager: '0x9A51579F2D7A43Ec76037635B9500F1690aa1De1',
-      notaToken: '0x8e97fb4A4F789E5dDf90C55d7bd2251BF77bBdDE',
-      veNota: '0x7D46a0b09b93c45f722997cea2c37A9cd6B63707',
-      validatorStaking: '0x0F7dc15E004b434bD5BDDF48782FeA483754047A',
-      notaRegistry: '0x92580851818Bd4CcAc7D622902c1e797b899Ce38',
-      conformanceGate: '0xF716e410cCbD2eFd7b84b90894624cf778028db5',
-      verificationEngine: '0x0beCA40cb0fB42eF547ffc38aE2AF506AB65DEF8',
-      slashingManager: '0x41B970D04260024065A70Ab50B974EAF57079241',
-      feeManager: '0xC234D4E38A42efeF680ED5557E7Ee9FB8F1a52d5',
-    },
-  },
+  polygonAmoy: { startBlock: 56_809_692n, contracts: SHARED },
   bscTestnet: { startBlock: 151_461_993n, contracts: SHARED },
   baseSepolia: { startBlock: 78_488_636n, contracts: SHARED },
 };
